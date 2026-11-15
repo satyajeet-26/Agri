@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import {
   Building2,
   Calendar,
@@ -82,7 +82,7 @@ export default function GeneralMasterPage() {
   const [newYear, setNewYear] = useState({ yearName: "", startDate: "", endDate: "" });
   const [newUnit, setNewUnit] = useState({ unitName: "", shortName: "" });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const res = await fetch("/api/masters/general");
       const json = await res.json();
@@ -119,7 +119,7 @@ export default function GeneralMasterPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const saveLocationList = async (
     section: "states" | "districts" | "talukas" | "villages",
@@ -279,8 +279,8 @@ export default function GeneralMasterPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void Promise.resolve().then(loadData);
+  }, [loadData]);
 
   const showNotification = (type: "success" | "error", text: string) => {
     setMessage({ type, text });
@@ -331,7 +331,7 @@ export default function GeneralMasterPage() {
   const handleAddYear = async () => {
     if (!newYear.yearName) return;
     const item: YearMaster = {
-      id: `yr-${Date.now()}`,
+      id: createLocationId("yr"),
       yearName: newYear.yearName,
       startDate: newYear.startDate || "2026-04-01",
       endDate: newYear.endDate || "2027-03-31",
@@ -373,7 +373,7 @@ export default function GeneralMasterPage() {
   const handleAddUnit = async () => {
     if (!newUnit.unitName || !newUnit.shortName) return;
     const item: UnitMaster = {
-      id: `u-${Date.now()}`,
+      id: createLocationId("u"),
       unitName: newUnit.unitName,
       shortName: newUnit.shortName,
     };

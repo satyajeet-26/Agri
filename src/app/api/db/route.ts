@@ -19,8 +19,9 @@ export async function GET(request: Request) {
         farmers: farmers.map(toPublicFarmer),
       },
     });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 
@@ -31,7 +32,8 @@ export async function POST(req: Request) {
     const body = await req.json();
     await saveDb(body);
     return NextResponse.json({ success: true, message: "Database updated successfully" });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

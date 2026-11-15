@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import {
@@ -69,7 +69,10 @@ const localize = (language: "en" | "mr", en: string, mr: string) =>
 
 export default function FarmerDetailsPage() {
   const { lang } = useLanguage();
-  const tr = (en: string, mr: string) => localize(lang, en, mr);
+  const tr = useCallback(
+    (en: string, mr: string) => localize(lang, en, mr),
+    [lang]
+  );
   const params = useParams();
   const id = params?.id as string;
   const router = useRouter();
@@ -180,7 +183,7 @@ export default function FarmerDetailsPage() {
     message: "",
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [resFarmer, resGen, resMed, resSched, resRelease, resDiary] = await Promise.all([
         fetchWithTimeout(`/api/farmers/${encodeURIComponent(id)}`),
@@ -223,12 +226,16 @@ export default function FarmerDetailsPage() {
         throw new Error(jsonDiary.message || tr("Unable to load farmer diary records.", "शेतकऱ्याच्या डायरीतील नोंदी लोड करता आल्या नाहीत."));
       }
       setFarmDiaryEntries(jsonDiary.entries);
-      if (jsonFarmer.farmer.plots.length > 0 && !selectedPlotId) {
+      if (jsonFarmer.farmer.plots.length > 0) {
         const requestedPlotId = new URLSearchParams(window.location.search).get("plotId");
         const requestedPlot = jsonFarmer.farmer.plots.find(
           (plot: Plot) => plot.id === requestedPlotId
         );
-        setSelectedPlotId(requestedPlot?.id || jsonFarmer.farmer.plots[0].id);
+        setSelectedPlotId((current) =>
+          jsonFarmer.farmer.plots.some((plot: Plot) => plot.id === current)
+            ? current
+            : requestedPlot?.id || jsonFarmer.farmer.plots[0].id
+        );
       }
 
       if (jsonGen.success && jsonGen.data?.shop) {
@@ -273,11 +280,11 @@ export default function FarmerDetailsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, router, tr]);
 
   useEffect(() => {
-    loadData();
-  }, [id]);
+    void Promise.resolve().then(loadData);
+  }, [loadData]);
 
   useEffect(() => {
     if (!selectedPlotId || !farmer) {
@@ -285,11 +292,16 @@ export default function FarmerDetailsPage() {
     }
 
     let cancelled = false;
-    setPlotTimeline(null);
-    setPlotTimelineLoading(true);
-    setPlotTimelineError("");
-    fetchWithTimeout(`/api/farmers/${encodeURIComponent(id)}/plots/${encodeURIComponent(selectedPlotId)}/schedule`)
+    void Promise.resolve()
+      .then(() => {
+        if (cancelled) return undefined;
+        setPlotTimeline(null);
+        setPlotTimelineLoading(true);
+        setPlotTimelineError("");
+        return fetchWithTimeout(`/api/farmers/${encodeURIComponent(id)}/plots/${encodeURIComponent(selectedPlotId)}/schedule`);
+      })
       .then(async (response) => {
+        if (!response) return;
         const result = await response.json();
         if (!response.ok || !result.success || !result.timeline) {
           throw new Error(result.message || localize(lang, "Unable to load plot schedule timeline.", "शेतजमिनीचे वेळापत्रक लोड करता आले नाही."));

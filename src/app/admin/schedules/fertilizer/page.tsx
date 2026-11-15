@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import {
   Wheat,
   Plus,
@@ -21,17 +21,20 @@ import {
 
 export default function FertilizerMasterPage() {
   const { lang } = useLanguage();
-  const tr = (en: string, mr: string) => (lang === "mr" ? mr : en);
+  const tr = useCallback(
+    (en: string, mr: string) => (lang === "mr" ? mr : en),
+    [lang]
+  );
   const [schedules, setSchedules] = useState<Record<string, MasterCropSchedule>>({});
   const [fertilizers, setFertilizers] = useState<Fertilizer[]>([]);
   const [selectedCrop, setSelectedCrop] = useState<string>("Tomato");
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const showNotification = (type: "success" | "error", text: string) => {
+  const showNotification = useCallback((type: "success" | "error", text: string) => {
     setMessage({ type, text });
     setTimeout(() => setMessage(null), 3000);
-  };
+  }, []);
 
   // New crop input
   const [newCropName, setNewCropName] = useState("");
@@ -60,7 +63,7 @@ export default function FertilizerMasterPage() {
     note: "",
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [resSched, resFert] = await Promise.all([
         fetch("/api/schedules/master"),
@@ -78,8 +81,10 @@ export default function FertilizerMasterPage() {
 
       setSchedules(jsonSched.masterSchedules || {});
       const crops = Object.keys(jsonSched.masterSchedules || {});
-      if (crops.length > 0 && !crops.includes(selectedCrop)) {
-        setSelectedCrop(crops[0]);
+      if (crops.length > 0) {
+        setSelectedCrop((current) =>
+          crops.includes(current) ? current : crops[0]
+        );
       }
 
       if (jsonFert.data?.fertilizers) {
@@ -102,11 +107,11 @@ export default function FertilizerMasterPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showNotification, tr]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void Promise.resolve().then(loadData);
+  }, [loadData]);
 
   const handleAddCrop = async () => {
     if (!newCropName.trim()) return;

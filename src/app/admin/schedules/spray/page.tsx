@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import {
   SprayCan,
   Plus,
@@ -28,10 +28,10 @@ export default function SprayMasterPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const showNotification = (type: "success" | "error", text: string) => {
+  const showNotification = useCallback((type: "success" | "error", text: string) => {
     setMessage({ type, text });
     setTimeout(() => setMessage(null), 3000);
-  };
+  }, []);
 
   // New crop input
   const [newCropName, setNewCropName] = useState("");
@@ -57,7 +57,7 @@ export default function SprayMasterPage() {
     note: "",
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [resSched, resMed] = await Promise.all([
         fetch("/api/schedules/master"),
@@ -75,8 +75,10 @@ export default function SprayMasterPage() {
 
       setSchedules(jsonSched.masterSchedules || {});
       const crops = Object.keys(jsonSched.masterSchedules || {});
-      if (crops.length > 0 && !crops.includes(selectedCrop)) {
-        setSelectedCrop(crops[0]);
+      if (crops.length > 0) {
+        setSelectedCrop((current) =>
+          crops.includes(current) ? current : crops[0]
+        );
       }
 
       if (jsonMed.success && jsonMed.data?.medicines) {
@@ -107,11 +109,11 @@ export default function SprayMasterPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [mr, showNotification]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void Promise.resolve().then(loadData);
+  }, [loadData]);
 
   const handleAddCrop = async () => {
     if (!newCropName.trim()) return;

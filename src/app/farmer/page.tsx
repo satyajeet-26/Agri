@@ -25,6 +25,7 @@ import {
   getSprayScheduledDate,
 } from "@/lib/schedule-date";
 import { useLanguage } from "@/components/LanguageContext";
+import { translateApplicationMethod } from "@/lib/translations";
 import {
   Farmer,
   MarketRate,
@@ -700,7 +701,7 @@ export default function FarmerPanelPage() {
                           {lang === "mr" ? "वापर पद्धत:" : "Method:"}
                         </span>
                         <span className="font-bold text-slate-800">
-                          {item.applicationMethod}
+                          {translateApplicationMethod(item.applicationMethod, lang)}
                         </span>
                       </div>
                     </div>

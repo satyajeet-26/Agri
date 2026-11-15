@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -33,6 +33,14 @@ import {
 } from "@/types";
 
 const getTodayDateValue = () => new Date().toISOString().split("T")[0];
+
+type FarmerPlotForm = {
+  plotName: string;
+  cropName: string;
+  sowingDate: string;
+  areaAcre: number;
+  areaGuntha: number;
+};
 
 export default function FarmerMasterPage() {
   const router = useRouter();
@@ -71,38 +79,35 @@ export default function FarmerMasterPage() {
     village: string;
     username: string;
     password: string;
-    plots: {
-      plotName: string;
-      cropName: string;
-      sowingDate: string;
-      areaAcre: number;
-      areaGuntha: number;
-    }[];
-  }>({
-    name: "",
-    mobile: "",
-    whatsapp: "",
-    openingBalanceType: "Debit",
-    openingBalance: 0,
-    registrationDate: "",
-    state: "",
-    district: "",
-    taluka: "",
-    village: "",
-    username: "",
-    password: "",
-    plots: [
-      {
-        plotName: "Plot 1",
-        cropName: "Tomato",
-        sowingDate: "",
-        areaAcre: 1,
-        areaGuntha: 0,
-      },
-    ],
+    plots: FarmerPlotForm[];
+  }>(() => {
+    const today = getTodayDateValue();
+    return {
+      name: "",
+      mobile: "",
+      whatsapp: "",
+      openingBalanceType: "Debit",
+      openingBalance: 0,
+      registrationDate: today,
+      state: "",
+      district: "",
+      taluka: "",
+      village: "",
+      username: "",
+      password: "",
+      plots: [
+        {
+          plotName: "Plot 1",
+          cropName: "Tomato",
+          sowingDate: today,
+          areaAcre: 1,
+          areaGuntha: 0,
+        },
+      ],
+    };
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [resFarmers, resGen, resSched] = await Promise.all([
         fetchWithTimeout("/api/farmers"),
@@ -165,20 +170,11 @@ export default function FarmerMasterPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [mr, router]);
 
   useEffect(() => {
-    const today = getTodayDateValue();
-    setForm((prev) => ({
-      ...prev,
-      registrationDate: prev.registrationDate || today,
-      plots: prev.plots.map((plot, idx) => ({
-        ...plot,
-        sowingDate: plot.sowingDate || (idx === 0 ? today : plot.sowingDate),
-      })),
-    }));
-    loadData();
-  }, []);
+    void Promise.resolve().then(loadData);
+  }, [loadData]);
 
   const showNotification = (type: "success" | "error", text: string) => {
     setMessage({ type, text });
@@ -209,7 +205,11 @@ export default function FarmerMasterPage() {
     }));
   };
 
-  const handlePlotFieldChange = (index: number, field: string, value: any) => {
+  const handlePlotFieldChange = <K extends keyof FarmerPlotForm>(
+    index: number,
+    field: K,
+    value: FarmerPlotForm[K]
+  ) => {
     setForm((prev) => {
       const updated = [...prev.plots];
       updated[index] = { ...updated[index], [field]: value };
@@ -725,9 +725,12 @@ export default function FarmerMasterPage() {
                     </label>
                     <select
                       value={form.openingBalanceType}
-                      onChange={(e: any) =>
-                        setForm({ ...form, openingBalanceType: e.target.value })
-                      }
+                      onChange={(e) => {
+                        const openingBalanceType = e.target.value;
+                        if (openingBalanceType === "Credit" || openingBalanceType === "Debit") {
+                          setForm({ ...form, openingBalanceType });
+                        }
+                      }}
                       className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl"
                     >
                       <option value="Debit">{mr ? "डेबिट (नावे / उधारी)" : "Debit (नावे / उधारी)"}</option>

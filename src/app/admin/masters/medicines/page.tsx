@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState, useEffect } from "react";
+import React, { useCallback, useId, useState, useEffect } from "react";
 import {
   Pill,
   Building2,
@@ -202,7 +202,7 @@ export default function MedicineMasterPage() {
   const [newCompany, setNewCompany] = useState("");
   const [newCategory, setNewCategory] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [resMed, resGen] = await Promise.all([
         fetch("/api/masters/medicines"),
@@ -236,11 +236,11 @@ export default function MedicineMasterPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void Promise.resolve().then(loadData);
+  }, [loadData]);
 
   const showNotification = (type: "success" | "error", text: string) => {
     setMessage({ type, text });
@@ -812,7 +812,17 @@ export default function MedicineMasterPage() {
                 </label>
                 <select
                   value={fertForm.type}
-                  onChange={(e: any) => setFertForm({ ...fertForm, type: e.target.value })}
+                  onChange={(e) => {
+                    const type = e.target.value;
+                    if (
+                      type === "Water Soluble" ||
+                      type === "Granular" ||
+                      type === "Liquid" ||
+                      type === "Organic"
+                    ) {
+                      setFertForm({ ...fertForm, type });
+                    }
+                  }}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl"
                 >
                   <option value="Water Soluble">{tr("Water Soluble (ठिबक खते)", "पाण्यात विरघळणारे")}</option>

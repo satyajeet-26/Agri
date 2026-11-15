@@ -18,6 +18,7 @@ import {
   getFertilizerScheduledDate,
   getSprayScheduledDate,
 } from "@/lib/schedule-date";
+import { translateApplicationMethod } from "@/lib/translations";
 import {
   PersonalizedFertilizerItem,
   PersonalizedSprayItem,
@@ -437,7 +438,9 @@ export function PlotScheduleTimeline({
                               <span className="text-slate-500">
                                 {language === "mr" ? "पद्धत:" : "Method:"}
                               </span>{" "}
-                              <strong>{item.applicationMethod}</strong>
+                              <strong>
+                                {translateApplicationMethod(item.applicationMethod, language)}
+                              </strong>
                             </p>
                             {item.waterQuantity && (
                               <p>

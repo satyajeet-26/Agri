@@ -242,3 +242,17 @@ export const translations = {
     customized: "सानुकूलित",
   },
 };
+
+const applicationMethodTranslations: Partial<Record<string, string>> = {
+  "Soil placement in furrow": "सरीमध्ये मातीखाली खत देणे",
+};
+
+export function translateApplicationMethod(
+  method: string,
+  language: Language
+): string {
+  if (language === "mr") {
+    return applicationMethodTranslations[method] ?? method;
+  }
+  return method;
+}

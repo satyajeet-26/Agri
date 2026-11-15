@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -21,7 +21,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { formatArea } from "@/lib/area";
 import { formatScheduleDate } from "@/lib/schedule-date";
 import { WhatsAppModal } from "@/components/WhatsAppModal";
-import { generateSprayWhatsAppMessage, generateFertilizerWhatsAppMessage } from "@/lib/whatsapp";
+import { generateSprayWhatsAppMessage } from "@/lib/whatsapp";
 import {
   DatabaseSchema,
   Farmer,
@@ -47,7 +47,7 @@ export default function AdminDashboardPage() {
     message: "",
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const res = await fetch("/api/db");
       const json = await res.json();
@@ -59,11 +59,11 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void Promise.resolve().then(loadData);
+  }, [loadData]);
 
   if (loading || !db) {
     return (
@@ -123,7 +123,7 @@ export default function AdminDashboardPage() {
   scheduledSprays.sort((a, b) => (a.spray.day || 0) - (b.spray.day || 0));
 
   // Trigger WhatsApp Modal for spray
-  const handleOpenWhatsApp = (farmer: Farmer, plot: any, spray: any) => {
+  const handleOpenWhatsApp = (farmer: Farmer, plot: Plot, spray: PersonalizedSprayItem) => {
     const msg = generateSprayWhatsAppMessage({
       shopName: db.shop.name,
       shopContact: db.shop.mobile,
@@ -425,7 +425,7 @@ export default function AdminDashboardPage() {
                   </div>
                   {spray.note && (
                     <p className="text-[11px] text-amber-800 pt-1 border-t border-slate-100 italic">
-                      "{spray.note}"
+                      &quot;{spray.note}&quot;
                     </p>
                   )}
                 </div>
