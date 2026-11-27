@@ -9,6 +9,7 @@ function getSigningSecret(db: DatabaseSchema): string {
   return (
     process.env.FARMER_SESSION_SECRET?.trim() ||
     process.env.ADMIN_SESSION_SECRET?.trim() ||
+    process.env.SUPABASE_SECRET_KEY?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
     db.admin.sessionSecret ||
     db.admin.passwordHash
@@ -56,38 +57,48 @@ export function isFarmerRequest(
   farmerId: string,
   db: DatabaseSchema
 ): boolean {
+  return getFarmerSession(request, db)?.farmerId === farmerId;
+}
+
+export function getFarmerSession(
+  request: Request,
+  db: DatabaseSchema
+): { farmerId: string; expiresAt: number } | null {
   const cookieHeader = request.headers.get("cookie") || "";
   const cookie = cookieHeader
     .split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${FARMER_SESSION_COOKIE}=`));
 
-  if (!cookie) return false;
+  if (!cookie) return null;
 
   const token = cookie.slice(FARMER_SESSION_COOKIE.length + 1);
   const separator = token.indexOf(".");
-  if (separator <= 0) return false;
+  if (separator <= 0) return null;
 
   const payload = token.slice(0, separator);
   const signature = token.slice(separator + 1);
-  if (!/^[a-f0-9]{64}$/.test(signature)) return false;
+  if (!/^[a-f0-9]{64}$/.test(signature)) return null;
 
   const expected = sign(payload, db);
   if (!timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expected, "hex"))) {
-    return false;
+    return null;
   }
 
   try {
     const session = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
     ) as { farmerId?: unknown; expiresAt?: unknown };
-    return (
-      session.farmerId === farmerId &&
-      typeof session.expiresAt === "number" &&
-      Number.isSafeInteger(session.expiresAt) &&
-      session.expiresAt > Math.floor(Date.now() / 1000)
-    );
+    if (
+      typeof session.farmerId !== "string" ||
+      typeof session.expiresAt !== "number" ||
+      !Number.isSafeInteger(session.expiresAt) ||
+      session.expiresAt <= Math.floor(Date.now() / 1000)
+    ) {
+      return null;
+    }
+    return { farmerId: session.farmerId, expiresAt: session.expiresAt };
   } catch {
-    return false;
+    return null;
   }
 }

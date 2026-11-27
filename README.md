@@ -168,9 +168,11 @@ application files.
 2. In the Vercel project settings, add these environment variables for each
    deployment environment you use:
    - `SUPABASE_URL`: the Project URL from Supabase.
-   - `SUPABASE_SERVICE_ROLE_KEY`: the service-role key from the Supabase API
-     settings. Keep this secret; do not use a `NEXT_PUBLIC_` variable or commit
-     it to source control.
+   - `SUPABASE_SECRET_KEY` (recommended): a server-only secret API key from
+     Supabase API Keys settings. Keep it secret; do not use a `NEXT_PUBLIC_`
+     variable or commit it to source control.
+   - `SUPABASE_SERVICE_ROLE_KEY` (legacy): supported for existing deployments
+     during migration. Prefer `SUPABASE_SECRET_KEY` for new deployments.
    - `ADMIN_SESSION_SECRET` (recommended): a long, random secret used to sign
      the HttpOnly admin session cookie.
    - `FARMER_SESSION_SECRET` (recommended): a long, random secret used to sign
@@ -181,13 +183,11 @@ application files.
      to source control. Set the same variable in `.env.local` for local
      development. Losing this key makes saved Aadhaar values unrecoverable.
 
-   Keep configured session secrets stable across deployments. If either is
-   omitted, its signing key falls back to `SUPABASE_SERVICE_ROLE_KEY` on
-   Vercel, which remains stable across serverless instances. Rotating a
-   configured session secret or the Supabase service-role key requires users
-   to log in again. Outside Vercel, a random signing secret is stored with the
-   local application database so changing the admin password does not
-   invalidate active sessions.
+   Keep configured session secrets stable across deployments. Rotating a
+   configured session secret or the Supabase API key can require users to log
+   in again. Outside Vercel, a random signing secret is stored with the local
+   application database so changing the admin password does not invalidate
+   active sessions.
 3. On first access, the app initializes an empty application-state table with
    its built-in starter data.
 
@@ -205,6 +205,24 @@ without logging the project URL or service-role key. Verify that the
 The app does not automatically migrate existing records from a local JSON file
 or an earlier deployment. Import any records you need to keep into Supabase
 before switching production traffic.
+
+### AI Assistant Configuration
+
+The AI assistant stores conversations in the Supabase tables defined in
+`supabase/migrations/20261127_ai_assistant.sql`. Apply that migration in the
+Supabase SQL Editor before using the AI chat. Configure these server-only
+environment variables locally in `.env.local` and in Vercel:
+
+- `SUPABASE_URL`
+- `SUPABASE_SECRET_KEY` (recommended; server-only) or the legacy
+  `SUPABASE_SERVICE_ROLE_KEY`
+- `AI_API_KEY`
+- `AI_API_BASE_URL` (optional; defaults to `https://api.openai.com/v1`)
+- `AI_MODEL` (optional; defaults to `gpt-4o-mini`)
+
+Never expose the Supabase secret or AI provider key through a `NEXT_PUBLIC_`
+variable. Farmers must consent before their farm context is sent to the
+configured AI provider.
 
 ---
 

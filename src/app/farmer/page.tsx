@@ -16,6 +16,7 @@ import {
   BookOpen,
   CloudSun,
   Store,
+  Bot,
 } from "lucide-react";
 import { formatArea } from "@/lib/area";
 import {
@@ -380,6 +381,21 @@ export default function FarmerPanelPage() {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <Link
+              href="/farmer/ai"
+              className="group min-h-36 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-600 hover:shadow-md focus-visible:outline-2 focus-visible:outline-emerald-700"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
+                <Bot className="h-5 w-5" />
+              </span>
+              <span className="mt-3 block text-sm font-extrabold text-slate-900">
+                {lang === "mr" ? "एआई शेती सहाय्यक" : "AI Farming Assistant"}
+              </span>
+              <span className="mt-1 block text-xs text-slate-600">
+                {lang === "mr" ? "तुमच्या शेताचा वैयक्तिक सल्ला" : "Personal advice for your farm"}
+              </span>
+            </Link>
+
             <Link
               href="/farmer/plots"
               className="group min-h-36 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-500 hover:shadow-md focus-visible:outline-2 focus-visible:outline-emerald-700"

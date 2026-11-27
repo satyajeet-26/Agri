@@ -9,11 +9,8 @@ import {
   Sprout,
   PlusCircle,
   SprayCan,
-  Wheat,
-  Clock,
   ArrowUpRight,
   Send,
-  Calendar,
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
@@ -152,20 +149,22 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       {/* 1. Header with Shop Logo & Name */}
-      <div className="bg-linear-to-r from-emerald-800 via-emerald-700 to-green-800 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+      <div className="bg-emerald-950 rounded-2xl p-6 sm:p-7 text-white shadow-sm relative overflow-hidden border border-emerald-900">
+        <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full border border-white/10" />
+        <div className="absolute -right-2 -top-12 h-48 w-48 rounded-full border border-white/10" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center space-x-4">
-            <div className="w-14 h-14 rounded-2xl bg-linear-to-br from-amber-400 to-emerald-400 flex items-center justify-center shadow-lg text-emerald-950 font-black text-2xl">
-              🌾
+            <div className="w-12 h-12 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-emerald-100">
+              <Sprout className="w-6 h-6" />
             </div>
             <div>
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-900/60 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-1">
+              <span className="inline-block text-emerald-200 text-[10px] font-bold uppercase tracking-[0.18em] mb-1">
                 {t("consultancySystem")}
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {db.shop.name}
               </h1>
-              <p className="text-emerald-100 text-xs sm:text-sm mt-0.5 max-w-xl">
+              <p className="text-emerald-100/80 text-xs sm:text-sm mt-1 max-w-xl">
                 {db.shop.tagline || (t("consultancySystem"))}
               </p>
             </div>
@@ -174,7 +173,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center space-x-2">
             <Link
               href="/admin/farmers"
-              className="inline-flex items-center space-x-2 bg-amber-400 hover:bg-amber-300 text-emerald-950 font-bold px-4 py-2.5 rounded-xl shadow-md transition-all text-xs"
+              className="inline-flex items-center space-x-2 bg-white hover:bg-emerald-50 text-emerald-950 font-semibold px-4 py-2.5 rounded-lg shadow-sm transition-colors text-xs"
             >
               <PlusCircle className="w-4 h-4" />
               <span>{t("addFarmer")}</span>
@@ -184,74 +183,77 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* 2. Top Summary Metrics Cards (Active Farmers, Active Plots, Total Area Acre/Guntha) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Active Farmers */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-center justify-between hover:shadow-md transition-shadow">
+        <div className="bg-white rounded-xl p-5 shadow-sm border border-stone-200 flex items-center justify-between hover:border-emerald-200 transition-colors">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
               {t("activeFarmers")}
             </p>
-            <h3 className="text-3xl font-black text-slate-800 mt-1">
+            <h3 className="text-3xl font-bold text-slate-900 mt-1">
               {activeFarmers.length}
             </h3>
             <p className="text-xs text-emerald-600 font-medium mt-1">
               {t("registeredConsultancyFarmers")}
             </p>
           </div>
-          <div className="w-13 h-13 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700">
             <Users className="w-7 h-7" />
           </div>
         </div>
 
         {/* Active Plots */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-center justify-between hover:shadow-md transition-shadow">
+        <div className="bg-white rounded-xl p-5 shadow-sm border border-stone-200 flex items-center justify-between hover:border-sky-200 transition-colors">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
               {t("activePlots")}
             </p>
-            <h3 className="text-3xl font-black text-slate-800 mt-1">
+            <h3 className="text-3xl font-bold text-slate-900 mt-1">
               {activePlots.length}
             </h3>
             <p className="text-xs text-blue-600 font-medium mt-1">
               {t("activePlotsUnderSupervision")}
             </p>
           </div>
-          <div className="w-13 h-13 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
+          <div className="w-12 h-12 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-700">
             <Grid className="w-7 h-7" />
           </div>
         </div>
 
         {/* Total Area Under Consultancy (Acre / Guntha) */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-emerald-200/80 flex items-center justify-between hover:shadow-md transition-shadow bg-linear-to-br from-white to-emerald-50/50">
+        <div className="bg-white rounded-xl p-5 shadow-sm border border-stone-200 flex items-center justify-between hover:border-emerald-200 transition-colors">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
               {t("totalAreaUnderConsultancy")}
             </p>
-            <h3 className="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">
+            <h3 className="text-2xl sm:text-3xl font-bold text-emerald-800 mt-1">
               {totalAreaFormatted}
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-1">
               {t("totalAreaLabel")}: {totalGunthaAll} {t("gunthas")} ({t("acreConversion")})
             </p>
           </div>
-          <div className="w-13 h-13 rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-700">
+          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700">
             <Map className="w-7 h-7" />
           </div>
         </div>
       </div>
 
       {completedSchedules.length > 0 && (
-        <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h2 className="font-bold">{t("completedExtensionNeeded")}</h2>
+              <h2 className="flex items-center gap-2 font-bold">
+                <AlertCircle className="h-4 w-4" />
+                {t("completedExtensionNeeded")}
+              </h2>
               <p className="mt-1 text-xs">
                 {t("completedExtensionDescription")}
               </p>
             </div>
             <Link
               href="/admin/schedules/release"
-              className="w-fit rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white hover:bg-amber-800"
+              className="w-fit rounded-lg bg-amber-800 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-900"
             >
               {t("openSetDays")}
             </Link>
@@ -276,7 +278,7 @@ export default function AdminDashboardPage() {
         </section>
       )}
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-bold text-slate-900">{t("plotScheduleProgress")}</h2>
@@ -286,7 +288,7 @@ export default function AdminDashboardPage() {
           </div>
           <Link
             href="/admin/schedules/release"
-            className="w-fit rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+            className="w-fit rounded-lg bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
           >
             {t("manageSetDays")}
           </Link>
@@ -314,7 +316,7 @@ export default function AdminDashboardPage() {
               return (
                 <article
                   key={progress.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                  className="rounded-lg border border-stone-200 bg-stone-50 p-4"
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
@@ -350,7 +352,7 @@ export default function AdminDashboardPage() {
                   </div>
                   <Link
                     href={`/admin/farmers/${encodeURIComponent(farmer.id)}?plotId=${encodeURIComponent(plot.id)}`}
-                    className="mt-3 inline-flex rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
+                    className="mt-3 inline-flex rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
                   >
                     Open farmer plots and timeline
                   </Link>
@@ -362,10 +364,10 @@ export default function AdminDashboardPage() {
       </section>
 
       {/* 3. Spray Schedule Overview with 1-Click WhatsApp Button */}
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+      <div className="bg-white rounded-xl p-5 sm:p-6 shadow-sm border border-stone-200 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div className="flex items-center space-x-2.5">
-            <div className="p-2 rounded-xl bg-amber-100 text-amber-800">
+            <div className="p-2 rounded-lg bg-emerald-50 text-emerald-800">
               <SprayCan className="w-5 h-5" />
             </div>
             <div>
@@ -377,7 +379,7 @@ export default function AdminDashboardPage() {
               </p>
             </div>
           </div>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 w-fit">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-50 text-slate-600 border border-stone-200 w-fit">
             {scheduledSprays.length} Spray Entries
           </span>
         </div>
@@ -393,7 +395,7 @@ export default function AdminDashboardPage() {
             {scheduledSprays.map(({ farmer, plot, spray }, idx) => (
               <div
                 key={idx}
-                className="p-4 rounded-xl border border-amber-200 bg-amber-50/40 hover:bg-amber-50 transition-colors flex flex-col justify-between space-y-3"
+                className="p-4 rounded-lg border border-stone-200 bg-white hover:border-emerald-200 transition-colors flex flex-col justify-between space-y-3"
               >
                 <div className="flex items-start justify-between">
                   <div>
@@ -454,7 +456,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* 4. Registered Farmers Quick Summary Table */}
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+      <div className="bg-white rounded-xl p-5 sm:p-6 shadow-sm border border-stone-200 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center space-x-2">
             <Users className="w-5 h-5 text-emerald-700" />

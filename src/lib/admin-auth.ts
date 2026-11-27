@@ -8,6 +8,7 @@ const ADMIN_SESSION_MAX_AGE = 60 * 60 * 12;
 function getSigningSecret(db: DatabaseSchema): string {
   return (
     process.env.ADMIN_SESSION_SECRET?.trim() ||
+    process.env.SUPABASE_SECRET_KEY?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
     db.admin.sessionSecret ||
     db.admin.passwordHash

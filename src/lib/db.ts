@@ -647,9 +647,11 @@ const INITIAL_DATABASE: DatabaseSchema = {
 
 const SUPABASE_TABLE = "krushi_app_state";
 
-function getSupabaseConfig() {
+export function getSupabaseConfig() {
   const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const serviceRoleKey =
+    process.env.SUPABASE_SECRET_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
   if (!url && !serviceRoleKey) {
     return null;
@@ -657,7 +659,7 @@ function getSupabaseConfig() {
   if (!url || !serviceRoleKey) {
     const missingVariables = [
       !url && "SUPABASE_URL",
-      !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY",
+      !serviceRoleKey && "SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY",
     ].filter(Boolean);
     console.error("Supabase configuration is incomplete.", { missingVariables });
     throw new Error(`Missing Supabase environment variable(s): ${missingVariables.join(", ")}.`);
@@ -732,7 +734,7 @@ function normalizeDatabase(data: DatabaseSchema): DatabaseSchema {
   return data;
 }
 
-async function supabaseRequest(
+export async function supabaseRequest(
   url: string,
   serviceRoleKey: string,
   pathAndQuery: string,
@@ -751,7 +753,9 @@ async function supabaseRequest(
     signal: controller.signal,
     headers: {
       apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
+      ...(serviceRoleKey.startsWith("sb_secret_")
+        ? {}
+        : { Authorization: `Bearer ${serviceRoleKey}` }),
       ...(init?.headers || {}),
     },
     });
@@ -883,9 +887,13 @@ export async function getDb(): Promise<DatabaseSchema> {
   }
 
   if (process.env.VERCEL) {
-    const missingVariables = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].filter(
-      (name) => !process.env[name]?.trim()
-    );
+    const missingVariables = [
+      !process.env.SUPABASE_URL?.trim() && "SUPABASE_URL",
+      !(
+        process.env.SUPABASE_SECRET_KEY?.trim() ||
+        process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+      ) && "SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY",
+    ].filter(Boolean);
     console.error("Supabase configuration is missing in Vercel.", { missingVariables });
     throw new Error(
       `Supabase is required in Vercel. Missing environment variable(s): ${missingVariables.join(", ")}.`
@@ -903,9 +911,13 @@ export async function saveDb(data: DatabaseSchema): Promise<void> {
   }
 
   if (process.env.VERCEL) {
-    const missingVariables = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].filter(
-      (name) => !process.env[name]?.trim()
-    );
+    const missingVariables = [
+      !process.env.SUPABASE_URL?.trim() && "SUPABASE_URL",
+      !(
+        process.env.SUPABASE_SECRET_KEY?.trim() ||
+        process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+      ) && "SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY",
+    ].filter(Boolean);
     console.error("Supabase configuration is missing in Vercel.", { missingVariables });
     throw new Error(
       `Supabase is required in Vercel. Missing environment variable(s): ${missingVariables.join(", ")}.`

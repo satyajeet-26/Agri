@@ -43,7 +43,7 @@ export function Navbar({ userRole = "ADMIN", userName }: NavbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-emerald-800 text-white shadow-md border-b border-emerald-900">
+    <header className="sticky top-0 z-40 bg-white text-slate-900 shadow-sm border-b border-stone-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Brand & Krushi Seva Kendra Logo */}
@@ -67,10 +67,10 @@ export function Navbar({ userRole = "ADMIN", userName }: NavbarProps) {
                 )}
               </div>
               <div className="flex flex-col">
-                <span className="font-bold text-lg leading-tight tracking-tight text-white group-hover:text-amber-200 transition-colors">
+                <span className="font-bold text-lg leading-tight tracking-tight text-emerald-950 group-hover:text-emerald-700 transition-colors">
                   {brandName}
                 </span>
-                <span className="text-xs text-emerald-200 font-medium hidden sm:inline">
+                <span className="text-xs text-slate-500 font-medium hidden sm:inline">
                   {shop?.tagline || t("consultancySystem")}
                 </span>
               </div>
@@ -80,13 +80,13 @@ export function Navbar({ userRole = "ADMIN", userName }: NavbarProps) {
           {/* Right side controls: Language toggle, User role badge, Logout */}
           <div className="flex items-center space-x-2 sm:space-x-4">
             {/* Language Switcher */}
-            <div className="flex items-center bg-emerald-900/80 rounded-lg p-0.5 border border-emerald-700">
+            <div className="flex items-center bg-stone-100 rounded-lg p-0.5 border border-stone-200">
               <button
                 onClick={() => setLang("en")}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
                   lang === "en"
-                    ? "bg-amber-400 text-emerald-950 shadow-sm"
-                    : "text-emerald-200 hover:text-white"
+                    ? "bg-emerald-800 text-white shadow-sm"
+                    : "text-slate-600 hover:text-emerald-800"
                 }`}
               >
                 EN
@@ -95,8 +95,8 @@ export function Navbar({ userRole = "ADMIN", userName }: NavbarProps) {
                 onClick={() => setLang("mr")}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
                   lang === "mr"
-                    ? "bg-amber-400 text-emerald-950 shadow-sm"
-                    : "text-emerald-200 hover:text-white"
+                    ? "bg-emerald-800 text-white shadow-sm"
+                    : "text-slate-600 hover:text-emerald-800"
                 }`}
               >
                 मराठी
@@ -104,13 +104,13 @@ export function Navbar({ userRole = "ADMIN", userName }: NavbarProps) {
             </div>
 
             {/* User Badge */}
-            <div className="hidden md:flex items-center space-x-2 bg-emerald-700/60 px-3 py-1.5 rounded-lg border border-emerald-600/50">
-              <User className="w-4 h-4 text-emerald-200" />
+            <div className="hidden md:flex items-center space-x-2 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-100">
+              <User className="w-4 h-4 text-emerald-700" />
               <div className="text-left text-xs">
-                <p className="font-semibold text-white leading-none">
+                <p className="font-semibold text-emerald-950 leading-none">
                   {userName || (userRole === "ADMIN" ? t("loginAdmin") : t("loginFarmer"))}
                 </p>
-                <p className="text-[10px] text-amber-300 font-medium">
+                <p className="text-[10px] text-emerald-700 font-medium">
                   {userRole === "ADMIN" ? t("kendraAdmin") : t("registeredFarmer")}
                 </p>
               </div>
@@ -120,10 +120,10 @@ export function Navbar({ userRole = "ADMIN", userName }: NavbarProps) {
             {shop?.mobile && (
               <a
                 href={`tel:${shop.mobile}`}
-                className="hidden lg:flex items-center space-x-1 text-xs text-emerald-200 hover:text-white bg-emerald-900/50 px-2.5 py-1 rounded-md"
+                className="hidden lg:flex items-center space-x-1 text-xs text-slate-600 hover:text-emerald-800 bg-stone-50 px-2.5 py-1 rounded-md border border-stone-200"
                 title={t("kendraHelpline")}
               >
-                <Phone className="w-3.5 h-3.5 text-amber-400" />
+                <Phone className="w-3.5 h-3.5 text-emerald-700" />
                 <span>{shop.mobile}</span>
               </a>
             )}
@@ -131,7 +131,7 @@ export function Navbar({ userRole = "ADMIN", userName }: NavbarProps) {
             {/* Logout Button */}
             <button
               onClick={handleLogout}
-              className="flex items-center space-x-1.5 bg-red-600/80 hover:bg-red-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors shadow-sm"
+              className="flex items-center space-x-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors border border-rose-100"
               title={t("logout")}
             >
               <LogOut className="w-3.5 h-3.5" />
