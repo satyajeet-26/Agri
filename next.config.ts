@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   experimental: {
     cpus: 1,
+    agentUpgrade: "security",
   },
 };
 
