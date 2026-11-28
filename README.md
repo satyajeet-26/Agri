@@ -86,6 +86,7 @@ A full-stack, responsive web application and consultancy management system desig
 ### 11. 📱 Farmer Panel (Mobile-First)
 - Secure, read-only login for farmers using their Username & Password.
 - Farmer and admin sessions are restored when the app is reopened and expire after 12 hours; logging out ends the session immediately.
+- The sixth dashboard card opens the AI Farming Assistant for personalized crop and schedule questions.
 - Strict data privacy: Farmers see **only their own plots and schedules**.
 - **Today's Schedule Highlight**: Displays today's active spray or fertilizer requirement prominently.
 - **My Plots**: Open a plot card to view its own day-wise timeline and schedule details.
