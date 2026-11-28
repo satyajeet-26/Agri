@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Bharathi Krushi Kendra</string>
+    <string name="title_activity_main">Bharathi Krushi Kendra</string>
+    <string name="package_name">com.bharathikrushi.kendra</string>
+    <string name="custom_url_scheme">com.bharathikrushi.kendra</string>
+</resources>
