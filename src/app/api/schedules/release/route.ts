@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { isAdminRequest, unauthorizedAdminResponse } from "@/lib/admin-auth";
 import { getDb, saveDb } from "@/lib/db";
+import { addFarmerNotification } from "@/lib/farmer-notifications";
 import {
   dateFromCropDay,
   getDateInIndia,
@@ -299,6 +300,16 @@ export async function POST(request: Request) {
       actionType: previousDays === 0 ? "INITIAL" : "EXTENSION",
       createdAt: now,
       createdBy: db.admin.email,
+    });
+
+    addFarmerNotification(db, {
+      farmerId: farmer.id,
+      plotId: plot.id,
+      plotName: plot.plotName,
+      cropName: plot.cropName,
+      kind: "SCHEDULE_RELEASE",
+      fromDay: releasedStartDay,
+      toDay: newTotalDays,
     });
 
     await saveDb(db);

@@ -641,6 +641,7 @@ const INITIAL_DATABASE: DatabaseSchema = {
   scheduleProgress: [],
   scheduleDayNotes: [],
   scheduleExtensionHistory: [],
+  farmerNotifications: [],
   farmDiaryEntries: [],
   marketRates: [],
 };
@@ -730,6 +731,11 @@ function normalizeDatabase(data: DatabaseSchema): DatabaseSchema {
     data.scheduleExtensionHistory = [];
   } else if (!Array.isArray(data.scheduleExtensionHistory)) {
     throw new Error("Database schedule history is invalid.");
+  }
+  if (data.farmerNotifications === undefined) {
+    data.farmerNotifications = [];
+  } else if (!Array.isArray(data.farmerNotifications)) {
+    throw new Error("Database farmer notifications are invalid.");
   }
   return data;
 }

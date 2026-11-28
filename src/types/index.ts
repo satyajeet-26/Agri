@@ -262,6 +262,57 @@ export interface ScheduleExtensionHistory {
   createdBy: string;
 }
 
+export type FarmerNotification =
+  | {
+      id: string;
+      farmerId: string;
+      plotId: string;
+      plotName: string;
+      cropName: string;
+      createdAt: string;
+      kind: "SCHEDULE_ITEM";
+      action: "ADDED" | "UPDATED" | "REMOVED";
+      itemType: "SPRAY" | "FERTILIZER";
+      day: number;
+      itemName?: string;
+    }
+  | {
+      id: string;
+      farmerId: string;
+      plotId: string;
+      plotName: string;
+      cropName: string;
+      createdAt: string;
+      kind: "SCHEDULE_NOTE";
+      action: "ADDED" | "UPDATED" | "REMOVED";
+      day: number;
+      note?: string;
+    }
+  | {
+      id: string;
+      farmerId: string;
+      plotId: string;
+      plotName: string;
+      cropName: string;
+      createdAt: string;
+      kind: "SCHEDULE_RELEASE";
+      fromDay: number;
+      toDay: number;
+    }
+  | {
+      id: string;
+      farmerId: string;
+      plotId: string;
+      plotName: string;
+      cropName: string;
+      createdAt: string;
+      kind: "SCHEDULE_RESET";
+    };
+
+export type NewFarmerNotification<
+  T extends FarmerNotification = FarmerNotification,
+> = T extends FarmerNotification ? Omit<T, "id" | "createdAt"> : never;
+
 export type FarmDiaryActivityType =
   | "Spraying"
   | "Fertilizer Application"
@@ -342,6 +393,7 @@ export interface DatabaseSchema {
   scheduleProgress: ScheduleProgress[];
   scheduleDayNotes: ScheduleDayNote[];
   scheduleExtensionHistory: ScheduleExtensionHistory[];
+  farmerNotifications: FarmerNotification[];
   farmDiaryEntries: FarmDiaryEntry[];
   marketRates: MarketRate[];
 }

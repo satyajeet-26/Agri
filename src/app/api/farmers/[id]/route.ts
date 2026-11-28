@@ -117,6 +117,17 @@ export async function GET(
       scheduleProgress,
       plotCurrentDays,
       todayScheduleNotes,
+      farmerNotifications: db.farmerNotifications
+        .filter(
+          (notification) =>
+            notification.farmerId === id &&
+            farmer.plots.some(
+              (plot) =>
+                plot.id === notification.plotId && plot.isActive !== false
+            )
+        )
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 10),
     });
   } catch (error: unknown) {
     return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });
@@ -321,6 +332,9 @@ export async function DELETE(
 
     db.farmers.splice(index, 1);
     db.scheduleDayNotes = db.scheduleDayNotes.filter((note) => note.farmerId !== id);
+    db.farmerNotifications = db.farmerNotifications.filter(
+      (notification) => notification.farmerId !== id
+    );
     await saveDb(db);
 
     return NextResponse.json({ success: true, message: "Farmer deleted successfully" });

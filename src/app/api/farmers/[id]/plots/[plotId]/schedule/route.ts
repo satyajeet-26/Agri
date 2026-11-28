@@ -15,7 +15,8 @@ import {
   getScheduleDayNumber,
   updateScheduleProgressStatuses,
 } from "@/lib/schedule-progress";
-import { ScheduleDayStatus } from "@/types";
+import { addFarmerNotification } from "@/lib/farmer-notifications";
+import { NewFarmerNotification, ScheduleDayStatus } from "@/types";
 
 export async function GET(
   req: Request,
@@ -174,6 +175,23 @@ export async function PUT(
     // 8. "SAVE_DAY_NOTE": save or clear an admin note for a released day
 
     const { action, item, itemId, type } = body;
+    const notificationContext = {
+      farmerId: id,
+      plotId,
+      plotName: plot.plotName,
+      cropName: plot.cropName,
+    };
+    const getVisibleNotificationDay = (
+      nextDay: number,
+      previousDay?: number
+    ): number | undefined => {
+      if (nextDay <= totalDaysReleased) return nextDay;
+      if (previousDay !== undefined && previousDay <= totalDaysReleased) {
+        return previousDay;
+      }
+      return undefined;
+    };
+    let scheduleNotification: NewFarmerNotification | null = null;
     const supportedActions = [
       "UPDATE_SPRAY",
       "ADD_SPRAY",
@@ -225,6 +243,10 @@ export async function PUT(
         (entry) =>
           entry.farmerId === id && entry.plotId === plotId && entry.day === day
       );
+      const previousNote =
+        existingNoteIndex === -1
+          ? ""
+          : db.scheduleDayNotes[existingNoteIndex].note;
       const note = body.note.trim();
       if (!note) {
         if (existingNoteIndex !== -1) {
@@ -249,6 +271,19 @@ export async function PUT(
         }
       }
 
+      if (previousNote !== note) {
+        addFarmerNotification(db, {
+          farmerId: id,
+          plotId,
+          plotName: plot.plotName,
+          cropName: plot.cropName,
+          kind: "SCHEDULE_NOTE",
+          action: !previousNote ? "ADDED" : !note ? "REMOVED" : "UPDATED",
+          day,
+          note: note || undefined,
+        });
+      }
+
       await saveDb(db);
       return NextResponse.json({
         success: true,
@@ -265,6 +300,15 @@ export async function PUT(
       );
       plot.spraySchedule = cloned.spray;
       plot.fertilizerSchedule = cloned.fertilizer;
+      if (totalDaysReleased > 0) {
+        addFarmerNotification(db, {
+          farmerId: id,
+          plotId,
+          plotName: plot.plotName,
+          cropName: plot.cropName,
+          kind: "SCHEDULE_RESET",
+        });
+      }
       await saveDb(db);
       return NextResponse.json({
         success: true,
@@ -288,6 +332,14 @@ export async function PUT(
         isCompleted: false,
       };
       plot.spraySchedule.push(newItem);
+      scheduleNotification = {
+        ...notificationContext,
+        kind: "SCHEDULE_ITEM",
+        action: "ADDED",
+        itemType: "SPRAY",
+        day: newItem.day,
+        itemName: newItem.medicineName,
+      };
       // Sort by day ascending
       plot.spraySchedule.sort((a, b) =>
         (getSprayScheduledDate(plot, a) || "").localeCompare(
@@ -302,18 +354,38 @@ export async function PUT(
           { status: 404 }
         );
       }
+      const previousItem = plot.spraySchedule[index];
+      const notificationDay = getVisibleNotificationDay(
+        Number(item.day),
+        previousItem.day
+      );
       plot.spraySchedule[index] = {
         ...plot.spraySchedule[index],
         ...item,
         day: Number(item.day),
         scheduledDate: isValidScheduleDate(item.scheduledDate) ? item.scheduledDate : undefined,
       };
+      scheduleNotification =
+        notificationDay === undefined
+          ? null
+          : {
+              ...notificationContext,
+              kind: "SCHEDULE_ITEM",
+              action: "UPDATED",
+              itemType: "SPRAY",
+              day: notificationDay,
+              itemName:
+                plot.spraySchedule[index].day <= totalDaysReleased
+                  ? plot.spraySchedule[index].medicineName
+                  : undefined,
+            };
       plot.spraySchedule.sort((a, b) =>
         (getSprayScheduledDate(plot, a) || "").localeCompare(
           getSprayScheduledDate(plot, b) || ""
         )
       );
     } else if (action === "DELETE_SPRAY") {
+      const deletedItem = plot.spraySchedule.find((s) => s.id === itemId);
       const originalLength = plot.spraySchedule.length;
       plot.spraySchedule = plot.spraySchedule.filter((s) => s.id !== itemId);
       if (plot.spraySchedule.length === originalLength) {
@@ -321,6 +393,16 @@ export async function PUT(
           { success: false, message: "Spray schedule item was not found." },
           { status: 404 }
         );
+      }
+      if (deletedItem) {
+        scheduleNotification = {
+          ...notificationContext,
+          kind: "SCHEDULE_ITEM",
+          action: "REMOVED",
+          itemType: "SPRAY",
+          day: deletedItem.day,
+          itemName: deletedItem.medicineName,
+        };
       }
     } else if (action === "ADD_FERTILIZER") {
       const newItem: PersonalizedFertilizerItem = {
@@ -338,6 +420,14 @@ export async function PUT(
         isCompleted: false,
       };
       plot.fertilizerSchedule.push(newItem);
+      scheduleNotification = {
+        ...notificationContext,
+        kind: "SCHEDULE_ITEM",
+        action: "ADDED",
+        itemType: "FERTILIZER",
+        day: newItem.day,
+        itemName: newItem.fertilizerName,
+      };
       plot.fertilizerSchedule.sort((a, b) =>
         (getFertilizerScheduledDate(plot, a) || "").localeCompare(
           getFertilizerScheduledDate(plot, b) || ""
@@ -351,18 +441,38 @@ export async function PUT(
           { status: 404 }
         );
       }
+      const previousItem = plot.fertilizerSchedule[index];
+      const notificationDay = getVisibleNotificationDay(
+        Number(item.day),
+        previousItem.day
+      );
       plot.fertilizerSchedule[index] = {
         ...plot.fertilizerSchedule[index],
         ...item,
         day: Number(item.day),
         scheduledDate: isValidScheduleDate(item.scheduledDate) ? item.scheduledDate : undefined,
       };
+      scheduleNotification =
+        notificationDay === undefined
+          ? null
+          : {
+              ...notificationContext,
+              kind: "SCHEDULE_ITEM",
+              action: "UPDATED",
+              itemType: "FERTILIZER",
+              day: notificationDay,
+              itemName:
+                plot.fertilizerSchedule[index].day <= totalDaysReleased
+                  ? plot.fertilizerSchedule[index].fertilizerName
+                  : undefined,
+            };
       plot.fertilizerSchedule.sort((a, b) =>
         (getFertilizerScheduledDate(plot, a) || "").localeCompare(
           getFertilizerScheduledDate(plot, b) || ""
         )
       );
     } else if (action === "DELETE_FERTILIZER") {
+      const deletedItem = plot.fertilizerSchedule.find((f) => f.id === itemId);
       const originalLength = plot.fertilizerSchedule.length;
       plot.fertilizerSchedule = plot.fertilizerSchedule.filter((f) => f.id !== itemId);
       if (plot.fertilizerSchedule.length === originalLength) {
@@ -370,6 +480,16 @@ export async function PUT(
           { success: false, message: "Fertilizer schedule item was not found." },
           { status: 404 }
         );
+      }
+      if (deletedItem) {
+        scheduleNotification = {
+          ...notificationContext,
+          kind: "SCHEDULE_ITEM",
+          action: "REMOVED",
+          itemType: "FERTILIZER",
+          day: deletedItem.day,
+          itemName: deletedItem.fertilizerName,
+        };
       }
     } else if (action === "TOGGLE_COMPLETED") {
       if (type !== "spray" && type !== "fertilizer") {
@@ -397,6 +517,13 @@ export async function PUT(
         }
         target.isCompleted = !target.isCompleted;
       }
+    }
+
+    if (
+      scheduleNotification?.kind === "SCHEDULE_ITEM" &&
+      scheduleNotification.day <= totalDaysReleased
+    ) {
+      addFarmerNotification(db, scheduleNotification);
     }
 
     await saveDb(db);

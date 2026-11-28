@@ -31,6 +31,10 @@ export async function DELETE(
     db.scheduleDayNotes = db.scheduleDayNotes.filter(
       (note) => note.farmerId !== id || note.plotId !== plotId
     );
+    db.farmerNotifications = db.farmerNotifications.filter(
+      (notification) =>
+        notification.farmerId !== id || notification.plotId !== plotId
+    );
     await saveDb(db);
 
     return NextResponse.json({

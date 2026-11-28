@@ -64,6 +64,7 @@ A full-stack, responsive web application and consultancy management system desig
 - Farmer/plot schedule progress is separate and does not change the master template.
 - Farmer and admin plot pages show a day-by-day timeline with dates and completed/today/upcoming status; unreleased days and their details are not returned by the plot timeline API.
 - Admins can save a note for any released day; farmers see it on that day's timeline and in the dashboard notifications on the scheduled day.
+- Changes to a released farmer-specific spray/fertilizer schedule, admin notes, and newly released days appear in the farmer dashboard's recent schedule updates.
 - The backend calculates the crop day from the schedule start date using the India calendar date.
 
 ### 9. 💬 1-Click WhatsApp Advisory Integration

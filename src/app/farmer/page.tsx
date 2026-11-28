@@ -29,6 +29,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { translateApplicationMethod } from "@/lib/translations";
 import {
   Farmer,
+  FarmerNotification,
   MarketRate,
   ScheduleProgress,
   ShopProfile,
@@ -51,6 +52,7 @@ export default function FarmerPanelPage() {
   const [logoError, setLogoError] = useState(false);
   const [scheduleProgress, setScheduleProgress] = useState<ScheduleProgress[]>([]);
   const [todayScheduleNotes, setTodayScheduleNotes] = useState<TodayScheduleNote[]>([]);
+  const [farmerNotifications, setFarmerNotifications] = useState<FarmerNotification[]>([]);
   const [marketRateNotifications, setMarketRateNotifications] = useState<MarketRate[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -130,6 +132,7 @@ export default function FarmerPanelPage() {
         setFarmer(farmerResult.farmer);
         setScheduleProgress(farmerResult.scheduleProgress || []);
         setTodayScheduleNotes(farmerResult.todayScheduleNotes || []);
+        setFarmerNotifications(farmerResult.farmerNotifications || []);
         if (marketRatesResponse.ok && marketRatesResult.success) {
           setMarketRateNotifications(marketRatesResult.rates || []);
         }
@@ -243,6 +246,48 @@ export default function FarmerPanelPage() {
       ? [{ plot, sprays, fertilizers, notes }]
       : [];
   });
+  const getFarmerNotificationMessage = (notification: FarmerNotification) => {
+    if (notification.kind === "SCHEDULE_RELEASE") {
+      return lang === "mr"
+        ? `केंद्राने दिवस ${notification.fromDay} ते ${notification.toDay} चे वेळापत्रक उपलब्ध केले.`
+        : `Admin released schedule Days ${notification.fromDay}–${notification.toDay}.`;
+    }
+    if (notification.kind === "SCHEDULE_RESET") {
+      return lang === "mr"
+        ? "केंद्राने या प्लॉटचे वेळापत्रक अद्ययावत केले."
+        : "Admin reset this plot's schedule from the master template.";
+    }
+    if (notification.kind === "SCHEDULE_NOTE") {
+      if (notification.action === "REMOVED") {
+        return lang === "mr"
+          ? `दिवस ${notification.day} साठी केंद्राची सूचना काढली.`
+          : `Admin removed the note for Day ${notification.day}.`;
+      }
+      if (notification.action === "UPDATED") {
+        return lang === "mr"
+          ? `दिवस ${notification.day} साठी केंद्राची सूचना अद्ययावत केली.`
+          : `Admin updated the instructions for Day ${notification.day}.`;
+      }
+      return lang === "mr"
+        ? `दिवस ${notification.day} साठी केंद्राकडून नवीन सूचना आहे.`
+        : `Admin added instructions for Day ${notification.day}.`;
+    }
+
+    const actionText =
+      notification.action === "ADDED"
+        ? lang === "mr" ? "जोडले" : "added"
+        : notification.action === "REMOVED"
+          ? lang === "mr" ? "काढले" : "removed"
+          : lang === "mr" ? "बदलले" : "updated";
+    const itemType =
+      notification.itemType === "FERTILIZER"
+        ? lang === "mr" ? "खत" : "fertilizer"
+        : lang === "mr" ? "फवारणी" : "spray";
+    const itemName = notification.itemName ? ` · ${notification.itemName}` : "";
+    return lang === "mr"
+      ? `केंद्राने दिवस ${notification.day} चे ${itemType} वेळापत्रक ${actionText}${itemName}.`
+      : `Admin ${actionText} the ${itemType} schedule for Day ${notification.day}${itemName}.`;
+  };
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col text-slate-900 pb-12">
@@ -538,6 +583,37 @@ export default function FarmerPanelPage() {
                 <ChevronRight className="h-4 w-4 shrink-0 text-emerald-700" />
               </Link>
             ))
+          )}
+          {farmerNotifications.length > 0 && (
+            <div className="space-y-2 border-t border-emerald-300 pt-3">
+              <h4 className="text-xs font-extrabold text-emerald-950">
+                {lang === "mr" ? "अलीकडील वेळापत्रक अपडेट" : "Recent schedule updates"}
+              </h4>
+              {farmerNotifications.map((notification) => (
+                <Link
+                  key={notification.id}
+                  href={`/farmer/plots/${encodeURIComponent(notification.plotId)}`}
+                  className="block rounded-xl border border-emerald-300 bg-white p-3 text-xs transition hover:border-emerald-600 hover:bg-emerald-50"
+                >
+                  <strong className="block text-emerald-950">
+                    {notification.plotName} · {notification.cropName}
+                  </strong>
+                  <span className="mt-1 block text-emerald-900">
+                    {getFarmerNotificationMessage(notification)}
+                  </span>
+                  {notification.kind === "SCHEDULE_NOTE" && notification.note && (
+                    <span className="mt-1 block whitespace-pre-wrap text-slate-700">
+                      {notification.note}
+                    </span>
+                  )}
+                  <time className="mt-1 block text-[11px] text-slate-500">
+                    {new Date(notification.createdAt).toLocaleString(
+                      lang === "mr" ? "mr-IN" : "en-IN"
+                    )}
+                  </time>
+                </Link>
+              ))}
+            </div>
           )}
           {marketRateNotifications.length > 0 && (
             <div className="space-y-2">
