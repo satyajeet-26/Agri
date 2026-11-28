@@ -151,9 +151,17 @@ http://localhost:3000
 
 ## ☁️ Vercel Deployment with Supabase
 
-The app uses the local JSON file for development. Vercel deployments must use
-Supabase because serverless deployments do not provide persistent writable
-application files.
+Local development uses the JSON file only when `SUPABASE_URL` and both supported
+Supabase key variables are unset. When `SUPABASE_URL` and either
+`SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` are configured, local
+development also uses Supabase. Vercel deployments require Supabase because
+serverless deployments do not provide persistent writable application files.
+
+The Capacitor `server.url` must point to the same stable production origin used
+by the website. The app makes relative `/api/...` requests, so a different
+Vercel deployment URL can connect it to another deployment and database
+configuration. After changing `server.url`, run `npx cap sync android` and
+rebuild/reinstall the Android app.
 
 1. In the Supabase SQL Editor, create the private application-state table:
 
