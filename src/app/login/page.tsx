@@ -11,9 +11,58 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [shop, setShop] = useState<ShopProfile | null>(null);
   const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const restoreSession = async () => {
+      try {
+        const response = await fetch("/api/auth/session", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error("Unable to verify the saved login.");
+        }
+
+        if (cancelled) return;
+
+        if (result.authenticated) {
+          if (
+            (result.role !== "ADMIN" && result.role !== "FARMER") ||
+            !result.user
+          ) {
+            throw new Error("The saved login response is invalid.");
+          }
+
+          localStorage.setItem(
+            "agri_user",
+            JSON.stringify({ role: result.role, ...result.user })
+          );
+          window.location.replace(
+            result.role === "ADMIN" ? "/admin" : "/farmer"
+          );
+        }
+      } catch (sessionError: unknown) {
+        if (cancelled) return;
+        console.error("Saved session restore failed:", sessionError);
+        setError("Could not check your saved login. Check your connection and try again.");
+      } finally {
+        if (!cancelled) setRestoringSession(false);
+      }
+    };
+
+    void restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     fetch("/api/masters/general")
@@ -214,10 +263,10 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || restoringSession}
               className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white font-black text-sm shadow-lg shadow-emerald-700/30 transition-all hover:scale-[1.01] flex items-center justify-center space-x-2"
             >
-              {loading ? (
+              {loading || restoringSession ? (
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
               ) : (
                 <>
