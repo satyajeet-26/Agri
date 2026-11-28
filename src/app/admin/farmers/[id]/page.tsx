@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { formatArea, calculateTotalGuntha } from "@/lib/area";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
-import { readFarmerProfilePhoto } from "@/lib/farmer-photo";
+import { readPhotoDataUrl } from "@/lib/farmer-photo";
 import {
   dateFromCropDay,
   formatScheduleDate,
@@ -339,7 +339,7 @@ export default function FarmerDetailsPage() {
     if (!file) return;
 
     try {
-      setProfilePhotoDraft(await readFarmerProfilePhoto(file));
+      setProfilePhotoDraft(await readPhotoDataUrl(file));
     } catch (error: unknown) {
       showNotification(
         "error",

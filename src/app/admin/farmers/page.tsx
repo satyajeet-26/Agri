@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { formatArea, calculateTotalGuntha } from "@/lib/area";
-import { readFarmerProfilePhoto } from "@/lib/farmer-photo";
+import { readPhotoDataUrl } from "@/lib/farmer-photo";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { useLanguage } from "@/components/LanguageContext";
 import {
@@ -661,7 +661,7 @@ export default function FarmerMasterPage() {
                         const file = input.files?.[0];
                         if (!file) return;
                         try {
-                          const profilePhotoDataUrl = await readFarmerProfilePhoto(file);
+                          const profilePhotoDataUrl = await readPhotoDataUrl(file);
                           setIdentityForm((current) => ({
                             ...current,
                             profilePhotoDataUrl,

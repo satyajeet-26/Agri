@@ -46,7 +46,7 @@ A full-stack, responsive web application and consultancy management system desig
   - Website Login: Username & Password for the farmer.
   - Admins can update a farmer's login ID and mobile number, and reset their password from the farmer profile; leaving the new password blank keeps the current password.
   - Admins can save a farmer's Aadhaar number and upload a profile photo while adding a farmer or later from the individual farmer profile. Aadhaar is encrypted at rest and shown only as its last four digits to admins; the photo is shown to that farmer in their panel.
-  - Profile photos accept JPG, PNG, or WebP files up to 1 MB and are stored with the application database state. Admins can update or remove a farmer's photo from the farmer details page.
+  - Profile photos accept JPG, PNG, or WebP files. Larger photos are resized and compressed to fit the 1 MB limit before being stored with the application database state. Admins can update or remove a farmer's photo from the farmer details page.
   - **Multiple Plots**: Add multiple plots per farmer (e.g. Plot 1: Sugarcane 2 Acre, Plot 2: Ginger 20 Guntha).
   - **Automatic Master Cloning**: Automatically initializes and clones the standard master spray and fertilizer schedules for each new plot based on the Sowing Date!
 
@@ -86,7 +86,7 @@ A full-stack, responsive web application and consultancy management system desig
 
 ### 11. 📱 Farmer Panel (Mobile-First)
 - Secure, read-only login for farmers using their Username & Password.
-- Farmer and admin sessions are restored when the app is reopened and expire after 12 hours; logging out ends the session immediately.
+- Farmer and admin sessions are restored when the app is reopened and expire after 30 days; logging out ends the session immediately.
 - The sixth dashboard card opens the AI Farming Assistant for personalized crop and schedule questions.
 - Strict data privacy: Farmers see **only their own plots and schedules**.
 - **Today's Schedule Highlight**: Displays today's active spray or fertilizer requirement prominently.
@@ -102,7 +102,7 @@ Schedule completion is surfaced in the farmer panel and admin dashboard. WhatsAp
 - Farmers open the existing Farm Diary dashboard from their panel to record plot-specific activities, products, quantities, costs, notes, and optional photos.
 - Daily entries calculate total expense on the server from product, labour, and other expenses. Farmers can search, filter, sort, edit, and delete their own records.
 - Expense cards, a six-month chart, plot/crop summaries, and season-wise reports are calculated from each farmer's records. Reports can be printed or saved as PDF through the browser print dialog.
-- Farmers can attach JPG, PNG, or WebP photos up to 1 MB. Photo data is stored with diary entries in the application's existing database state (local JSON for development and Supabase JSONB for persistent deployments); it is returned only through the authenticated farmer/admin diary API.
+- Farmers can attach JPG, PNG, or WebP photos. Larger photos are resized and compressed to fit the 1 MB limit. Photo data is stored with diary entries in the application's existing database state (local JSON for development and Supabase JSONB for persistent deployments); it is returned only through the authenticated farmer/admin diary API.
 - Admins can view a farmer's diary history read-only from that farmer's Admin Panel profile.
 
 ### 13. 🌦️ Farmer Local Weather

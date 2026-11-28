@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { DatabaseSchema } from "@/types";
 
 export const ADMIN_SESSION_COOKIE = "agri_admin_session";
-const ADMIN_SESSION_MAX_AGE = 60 * 60 * 12;
+const ADMIN_SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
 function getSigningSecret(db: DatabaseSchema): string {
   return (

@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
+import { readPhotoDataUrl } from "@/lib/farmer-photo";
 import { formatScheduleDate, getDateInIndia } from "@/lib/schedule-date";
 import { FarmDiaryActivityType, FarmDiaryEntry, Farmer } from "@/types";
 
@@ -34,7 +35,6 @@ const ACTIVITY_TYPES: FarmDiaryActivityType[] = [
   "Other",
 ];
 const UNITS = ["kg", "gm", "ltr", "ml", "bag", "ton", "piece", "hours"];
-const MAX_PHOTO_BYTES = 1024 * 1024;
 const INR = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -108,26 +108,6 @@ function labelActivity(type: FarmDiaryActivityType, lang: "en" | "mr"): string {
     Other: "इतर",
   };
   return labels[type];
-}
-
-function readImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      reject(new Error("Choose a JPG, PNG, or WebP image."));
-      return;
-    }
-    if (file.size > MAX_PHOTO_BYTES) {
-      reject(new Error("Photo must be smaller than 1 MB."));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("Could not read the selected photo."));
-    };
-    reader.onerror = () => reject(new Error("Could not read the selected photo."));
-    reader.readAsDataURL(file);
-  });
 }
 
 export default function FarmerDiaryPage() {
@@ -373,7 +353,7 @@ export default function FarmerDiaryPage() {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      const photoDataUrl = await readImage(file);
+      const photoDataUrl = await readPhotoDataUrl(file);
       setForm((current) => ({ ...current, photoDataUrl, removePhoto: false }));
       setPhotoError("");
     } catch (error: unknown) {
