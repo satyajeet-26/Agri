@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Bharathi Krushi Kendra',
   webDir: 'www',
   server: {
-    url: 'https://agri-2fsz-qd5w5o1af-satya-128d.vercel.app/login',
+    url: 'https://agri-ha0xfkm47-satya-128d.vercel.app/login',
     cleartext: false
   }
 };
