@@ -391,6 +391,7 @@ export default function MedicineMasterPage() {
     e.preventDefault();
     if (!fertForm.name.trim()) return;
 
+    const isEditing = editingFertId !== null;
     const item: Fertilizer = {
       id: editingFertId || `fert-${Date.now()}`,
       name: fertForm.name.trim(),
@@ -401,14 +402,61 @@ export default function MedicineMasterPage() {
     };
 
     let updated: Fertilizer[];
-    if (editingFertId) {
+    if (isEditing) {
       updated = fertilizers.map((f) => (f.id === editingFertId ? item : f));
-      setEditingFertId(null);
     } else {
       updated = [item, ...fertilizers];
     }
 
-    setFertilizers(updated);
+    try {
+      const response = await fetch("/api/masters/medicines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ section: "fertilizers", data: updated }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || result.message || "Unable to save fertilizer.");
+      }
+
+      setFertilizers(updated);
+      setEditingFertId(null);
+      setFertForm({
+        name: "",
+        company: "",
+        type: "Water Soluble",
+        unit: "kg",
+        notes: "",
+      });
+      showNotification(
+        "success",
+        isEditing
+          ? tr("Fertilizer updated!", "खत अद्ययावत केले!")
+          : tr("Fertilizer added!", "खत जोडले!")
+      );
+    } catch (error) {
+      console.error("Failed to save fertilizer:", error);
+      showNotification(
+        "error",
+        error instanceof Error ? error.message : tr("Unable to save fertilizer.", "खत जतन करता आले नाही.")
+      );
+    }
+  };
+
+  const handleEditFertilizer = (fertilizer: Fertilizer) => {
+    setEditingFertId(fertilizer.id);
+    setFertForm({
+      name: fertilizer.name,
+      company: fertilizer.company,
+      type: fertilizer.type,
+      unit: fertilizer.unit,
+      notes: fertilizer.notes || "",
+    });
+    window.scrollTo({ top: 120, behavior: "smooth" });
+  };
+
+  const handleCancelFertilizerEdit = () => {
+    setEditingFertId(null);
     setFertForm({
       name: "",
       company: "",
@@ -416,14 +464,6 @@ export default function MedicineMasterPage() {
       unit: "kg",
       notes: "",
     });
-
-    await fetch("/api/masters/medicines", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ section: "fertilizers", data: updated }),
-    });
-
-    showNotification("success", editingFertId ? tr("Fertilizer updated!", "खत अद्ययावत केले!") : tr("Fertilizer added!", "खत जोडले!"));
   };
 
   const handleDeleteFertilizer = async (id: string) => {
@@ -867,8 +907,17 @@ export default function MedicineMasterPage() {
                   className="w-full inline-flex items-center justify-center space-x-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
                 >
                   <Save className="w-4 h-4" />
-                  <span>{tr("Save Fertilizer", "खत जतन करा")}</span>
+                  <span>{editingFertId ? tr("Update Fertilizer", "खत अद्ययावत करा") : tr("Save Fertilizer", "खत जतन करा")}</span>
                 </button>
+                {editingFertId && (
+                  <button
+                    type="button"
+                    onClick={handleCancelFertilizerEdit}
+                    className="w-full mt-2 px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 font-bold text-xs"
+                  >
+                    {tr("Cancel", "रद्द करा")}
+                  </button>
+                )}
               </div>
             </div>
           </form>
@@ -901,6 +950,16 @@ export default function MedicineMasterPage() {
                       <td className="py-3 px-3 text-slate-500 italic">{f.notes}</td>
                       <td className="py-3 px-3 text-right">
                         <button
+                          type="button"
+                          onClick={() => handleEditFertilizer(f)}
+                          title={tr("Edit fertilizer", "खत संपादित करा")}
+                          aria-label={tr("Edit fertilizer", "खत संपादित करा")}
+                          className="p-1.5 text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleDeleteFertilizer(f.id)}
                           title={tr("Delete fertilizer", "खत हटवा")}
                           aria-label={tr("Delete fertilizer", "खत हटवा")}
