@@ -189,7 +189,7 @@ rebuild/reinstall the Android app.
    - `FARMER_SESSION_SECRET` (recommended): a long, random secret used to sign
      farmer session cookies.
    - `ADMIN_INITIAL_PASSWORD` (required when initializing a production database
-     or upgrading an existing database to the secure admin bootstrap): a unique password of
+     or replacing the built-in `admin123` demo password): a unique password of
      at least 12 characters. `ADMIN_INITIAL_EMAIL` optionally sets the initial
      production admin email. Keep these values server-only.
    - `FARMER_DATA_ENCRYPTION_KEY` (required to save Aadhaar numbers): a
@@ -205,7 +205,7 @@ rebuild/reinstall the Android app.
    sessions.
    Admin and farmer passwords are stored as scrypt hashes. Existing plaintext
    passwords are migrated automatically the first time the database is read;
-   the production admin password is initialized once from `ADMIN_INITIAL_PASSWORD`
+   the production demo admin password is replaced with `ADMIN_INITIAL_PASSWORD`
    and the built-in demo farmer accounts are removed. A password change
    invalidates existing sessions. New admin and farmer passwords must contain
    at least 8 characters.
