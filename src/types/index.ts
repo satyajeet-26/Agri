@@ -372,6 +372,7 @@ export interface AdminUser {
   email: string;
   passwordHash: string;
   sessionSecret?: string;
+  productionPasswordInitialized?: boolean;
 }
 
 export interface DatabaseSchema {

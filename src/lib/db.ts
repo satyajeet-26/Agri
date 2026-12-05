@@ -686,10 +686,11 @@ async function prepareProductionCredentials(data: DatabaseSchema): Promise<boole
   if (!process.env.VERCEL) return false;
   let changed = false;
 
-  if (data.admin.passwordHash === "admin123") {
+  if (!data.admin.productionPasswordInitialized) {
     data.admin.passwordHash = await hashPassword(getProductionAdminPassword());
     data.admin.email = process.env.ADMIN_INITIAL_EMAIL?.trim() || data.admin.email;
     data.admin.sessionSecret = randomBytes(32).toString("hex");
+    data.admin.productionPasswordInitialized = true;
     changed = true;
   }
 
@@ -985,6 +986,7 @@ export async function getDb(): Promise<DatabaseSchema> {
       initialDatabase.admin.passwordHash = await hashPassword(
         getProductionAdminPassword()
       );
+      initialDatabase.admin.productionPasswordInitialized = true;
       initialDatabase.farmers = [];
     }
     await migrateLegacyPasswords(initialDatabase);
