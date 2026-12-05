@@ -647,11 +647,24 @@ const INITIAL_DATABASE: DatabaseSchema = {
 
 const SUPABASE_TABLE = "krushi_app_state";
 
+function getSupabaseKeySelection() {
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
+  if (secretKey) {
+    return { key: secretKey, source: "SUPABASE_SECRET_KEY" };
+  }
+
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (serviceRoleKey) {
+    return { key: serviceRoleKey, source: "SUPABASE_SERVICE_ROLE_KEY" };
+  }
+
+  return null;
+}
+
 export function getSupabaseConfig() {
   const url = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const serviceRoleKey =
-    process.env.SUPABASE_SECRET_KEY?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const selectedKey = getSupabaseKeySelection();
+  const serviceRoleKey = selectedKey?.key;
 
   if (!url && !serviceRoleKey) {
     return null;
@@ -833,6 +846,23 @@ export async function supabaseRequest(
 ): Promise<Response> {
   const method = init?.method || "GET";
   const resource = `/rest/v1/${pathAndQuery.split("?")[0]}`;
+  let supabaseHostname = "invalid-url";
+  let supabaseProjectRef: string | null = null;
+  try {
+    supabaseHostname = new URL(url).hostname;
+    const projectRefEnd = supabaseHostname.indexOf(".supabase.");
+    if (projectRefEnd > 0) {
+      supabaseProjectRef = supabaseHostname.slice(0, projectRefEnd);
+    }
+  } catch {
+    // Keep diagnostics limited to a safe marker when the configured URL is invalid.
+  }
+  const requestDiagnostics = {
+    supabaseHostname,
+    supabaseProjectRef,
+    supabaseKeySource: getSupabaseKeySelection()?.source || "not-configured",
+    resource,
+  };
   let response: Response;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 20000);
@@ -852,12 +882,12 @@ export async function supabaseRequest(
     });
   } catch (error: unknown) {
     const name = error instanceof Error ? error.name : "UnknownError";
-    const message = error instanceof Error ? error.message : "Unknown network error";
     console.error("Supabase REST request did not receive a response.", {
+      ...requestDiagnostics,
       method,
-      resource,
+      httpStatus: null,
+      postgrestErrorCode: null,
       errorName: name,
-      errorMessage: message,
     });
     if (name === "AbortError") {
       throw new Error("Supabase request timed out after 20 seconds.");
@@ -881,15 +911,11 @@ export async function supabaseRequest(
     }
 
     console.error("Supabase REST request failed.", {
+      ...requestDiagnostics,
       method,
-      resource,
-      status: response.status,
-      code: typeof responseError.code === "string" ? responseError.code : undefined,
-      message:
-        typeof responseError.message === "string"
-          ? responseError.message
-          : "Supabase returned an unrecognized error response.",
-      hint: typeof responseError.hint === "string" ? responseError.hint : undefined,
+      httpStatus: response.status,
+      postgrestErrorCode:
+        typeof responseError.code === "string" ? responseError.code : null,
     });
     throw new Error(`Supabase database request failed (${response.status}).`);
   }
