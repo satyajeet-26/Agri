@@ -359,7 +359,8 @@ export function PlotScheduleTimeline({
                               </span>
                             </p>
                             {scheduledItemDate(timeline, item, language) && (
-                              <p className="sm:col-span-2 text-slate-600">
+                              <p className="sm:col-span-2 font-semibold text-emerald-800">
+                                {language === "mr" ? "नियोजित तारीख:" : "Scheduled date:"}{" "}
                                 {scheduledItemDate(timeline, item, language)}
                               </p>
                             )}
@@ -373,7 +374,10 @@ export function PlotScheduleTimeline({
                             <div className="flex flex-wrap gap-2 border-t border-amber-200 pt-2">
                               <button
                                 type="button"
-                                onClick={() => onEditSpray?.(item)}
+                                onClick={() => {
+                                  setSelectedDay(null);
+                                  onEditSpray?.(item);
+                                }}
                                 className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white"
                               >
                                 Edit spray
@@ -451,7 +455,8 @@ export function PlotScheduleTimeline({
                               </p>
                             )}
                             {scheduledItemDate(timeline, item, language) && (
-                              <p className="text-slate-600">
+                              <p className="font-semibold text-emerald-800">
+                                {language === "mr" ? "नियोजित तारीख:" : "Scheduled date:"}{" "}
                                 {scheduledItemDate(timeline, item, language)}
                               </p>
                             )}
@@ -465,7 +470,10 @@ export function PlotScheduleTimeline({
                             <div className="flex flex-wrap gap-2 border-t border-emerald-200 pt-2">
                               <button
                                 type="button"
-                                onClick={() => onEditFertilizer?.(item)}
+                                onClick={() => {
+                                  setSelectedDay(null);
+                                  onEditFertilizer?.(item);
+                                }}
                                 className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white"
                               >
                                 Edit fertilizer
@@ -493,14 +501,20 @@ export function PlotScheduleTimeline({
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={() => onAddSpray?.(entry.day)}
+                            onClick={() => {
+                              setSelectedDay(null);
+                              onAddSpray?.(entry.day);
+                            }}
                             className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800"
                           >
                             <Plus className="h-3.5 w-3.5" /> Add spray
                           </button>
                           <button
                             type="button"
-                            onClick={() => onAddFertilizer?.(entry.day)}
+                            onClick={() => {
+                              setSelectedDay(null);
+                              onAddFertilizer?.(entry.day);
+                            }}
                             className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800"
                           >
                             <Plus className="h-3.5 w-3.5" /> Add fertilizer

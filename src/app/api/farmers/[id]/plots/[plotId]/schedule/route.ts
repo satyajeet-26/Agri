@@ -75,15 +75,26 @@ export async function GET(
     }
     const days = Array.from({ length: totalDaysReleased }, (_, index) => {
       const day = index + 1;
-      const date = dateFromCropDay(scheduleStartDate, day) || scheduleStartDate;
+      const cropDayDate = dateFromCropDay(scheduleStartDate, day) || scheduleStartDate;
+      const sprays = visiblePlot.spraySchedule.filter((item) => item.day === day);
+      const fertilizers = visiblePlot.fertilizerSchedule.filter((item) => item.day === day);
+      const scheduledDates = [
+        ...sprays.map((item) => getSprayScheduledDate({ sowingDate: scheduleStartDate }, item)),
+        ...fertilizers.map((item) => getFertilizerScheduledDate({ sowingDate: scheduleStartDate }, item)),
+      ].filter((scheduledDate): scheduledDate is string => scheduledDate !== null);
+      const date =
+        scheduledDates.length > 0 &&
+        scheduledDates.every((scheduledDate) => scheduledDate === scheduledDates[0])
+          ? scheduledDates[0]
+          : cropDayDate;
       const status: ScheduleDayStatus =
         date < currentDate ? "COMPLETED" : date === currentDate ? "TODAY" : "UPCOMING";
       return {
         day,
         date,
         status,
-        sprays: visiblePlot.spraySchedule.filter((item) => item.day === day),
-        fertilizers: visiblePlot.fertilizerSchedule.filter((item) => item.day === day),
+        sprays,
+        fertilizers,
         note:
           db.scheduleDayNotes.find(
             (entry) =>

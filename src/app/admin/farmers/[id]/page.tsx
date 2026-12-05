@@ -832,6 +832,7 @@ export default function FarmerDetailsPage() {
           p.id === selectedPlot.id ? json.plot : p
         );
         setFarmer({ ...farmer, plots: updatedPlots });
+        setPlotTimelineRefresh((current) => current + 1);
         setShowSprayForm(false);
         setEditingSprayId(null);
         showNotification(
@@ -923,6 +924,7 @@ export default function FarmerDetailsPage() {
           p.id === selectedPlot.id ? json.plot : p
         );
         setFarmer({ ...farmer, plots: updatedPlots });
+        setPlotTimelineRefresh((current) => current + 1);
         setShowFertForm(false);
         setEditingFertId(null);
         showNotification(
