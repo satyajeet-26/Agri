@@ -61,13 +61,25 @@ export async function GET(
       await saveDb(db);
     }
 
+    let aadhaarNumber: string | undefined;
+    let aadhaarDecryptionError = false;
+    if (isAdmin && farmer.aadhaarEncrypted) {
+      try {
+        aadhaarNumber = decryptAadhaarNumber(farmer.aadhaarEncrypted);
+      } catch (error: unknown) {
+        aadhaarDecryptionError = true;
+        console.error("Unable to decrypt saved Aadhaar for farmer profile.", {
+          farmerId: farmer.id,
+          error,
+        });
+      }
+    }
+
     const publicFarmer = isAdmin
       ? {
           ...toPublicFarmer(farmer),
           aadhaarLastFour: farmer.aadhaarLastFour,
-          aadhaarNumber: farmer.aadhaarEncrypted
-            ? decryptAadhaarNumber(farmer.aadhaarEncrypted)
-            : undefined,
+          aadhaarNumber,
           profilePhotoDataUrl: farmer.profilePhotoDataUrl,
         }
       : {
@@ -116,6 +128,7 @@ export async function GET(
     return NextResponse.json({
       success: true,
       farmer: publicFarmer,
+      aadhaarDecryptionError,
       scheduleProgress,
       plotCurrentDays,
       todayScheduleNotes,

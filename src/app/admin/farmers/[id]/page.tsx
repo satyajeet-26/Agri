@@ -78,6 +78,7 @@ export default function FarmerDetailsPage() {
   const router = useRouter();
 
   const [farmer, setFarmer] = useState<Farmer | null>(null);
+  const [aadhaarDecryptionError, setAadhaarDecryptionError] = useState(false);
   const [shop, setShop] = useState<ShopProfile | null>(null);
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [fertilizers, setFertilizers] = useState<Fertilizer[]>([]);
@@ -215,6 +216,7 @@ export default function FarmerDetailsPage() {
       if (!resFarmer.ok || !jsonFarmer.success || !jsonFarmer.farmer) {
         throw new Error(jsonFarmer.message || jsonFarmer.error || tr("Unable to load farmer details.", "शेतकऱ्याची माहिती लोड करता आली नाही."));
       }
+      setAadhaarDecryptionError(jsonFarmer.aadhaarDecryptionError === true);
       setFarmer(jsonFarmer.farmer);
       setCredentialsForm({
         username: jsonFarmer.farmer.username,
@@ -1337,7 +1339,12 @@ export default function FarmerDetailsPage() {
             <div>
               <p className="text-[10px] text-slate-400 font-semibold">{tr("Aadhaar Number", "आधार क्रमांक")}</p>
               <span className="font-mono font-bold text-slate-800">
-                {farmer.aadhaarNumber || tr("Not provided", "दिलेला नाही")}
+                {aadhaarDecryptionError
+                  ? tr(
+                      "Saved Aadhaar could not be decrypted. Verify the original encryption key.",
+                      "साठवलेला आधार उघडता आला नाही. मूळ एन्क्रिप्शन की तपासा."
+                    )
+                  : farmer.aadhaarNumber || tr("Not provided", "दिलेला नाही")}
               </span>
             </div>
           </div>
