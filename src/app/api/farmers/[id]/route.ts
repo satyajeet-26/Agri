@@ -9,6 +9,7 @@ import {
 } from "@/lib/schedule-progress";
 import { isFarmerRequest } from "@/lib/farmer-auth";
 import { getDateInIndia } from "@/lib/schedule-date";
+import { hashPassword } from "@/lib/password";
 import {
   decryptAadhaarNumber,
   encryptAadhaarNumber,
@@ -16,6 +17,7 @@ import {
   normalizeAadhaarNumber,
 } from "@/lib/farmer-private-data";
 import { Plot } from "@/types";
+import { randomBytes } from "crypto";
 
 type PlotUpdateInput = Pick<Plot, "plotName" | "cropName" | "sowingDate"> &
   Partial<
@@ -212,6 +214,16 @@ export async function PUT(
         { status: 400 }
       );
     }
+    if (
+      typeof body.password === "string" &&
+      body.password.length > 0 &&
+      body.password.length < 8
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Farmer password must be at least 8 characters." },
+        { status: 400 }
+      );
+    }
 
     if (body.aadhaarNumber !== undefined && body.aadhaarNumber !== "") {
       const aadhaarNumber = normalizeAadhaarNumber(body.aadhaarNumber);
@@ -291,8 +303,10 @@ export async function PUT(
       taluka: body.taluka ?? current.taluka,
       village: body.village ?? current.village,
       username: updatedUsername,
-      passwordHash: body.password ?? current.passwordHash,
-      plainPassword: body.password ?? current.plainPassword,
+      passwordHash:
+        typeof body.password === "string" && body.password
+          ? await hashPassword(body.password)
+          : current.passwordHash,
       aadhaarEncrypted: updatedAadhaar,
       aadhaarLastFour: updatedAadhaarLastFour,
       profilePhotoDataUrl: updatedProfilePhoto,
@@ -300,6 +314,9 @@ export async function PUT(
       plots: updatedPlots,
     };
 
+    if (typeof body.password === "string" && body.password) {
+      db.admin.sessionSecret = randomBytes(32).toString("hex");
+    }
     await saveDb(db);
 
     return NextResponse.json({

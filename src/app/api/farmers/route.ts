@@ -8,6 +8,7 @@ import {
   normalizeAadhaarNumber,
 } from "@/lib/farmer-private-data";
 import { Farmer, Plot } from "@/types";
+import { hashPassword } from "@/lib/password";
 
 export async function GET(request: Request) {
   try {
@@ -53,6 +54,12 @@ export async function POST(req: Request) {
     ) {
       return NextResponse.json(
         { success: false, message: "Choose a valid JPG, PNG, or WebP photo up to 1 MB." },
+        { status: 400 }
+      );
+    }
+    if (typeof body.password !== "string" || body.password.length < 8) {
+      return NextResponse.json(
+        { success: false, message: "Farmer password must be at least 8 characters." },
         { status: 400 }
       );
     }
@@ -118,8 +125,7 @@ export async function POST(req: Request) {
       taluka: body.taluka || "",
       village: body.village || "",
       username,
-      passwordHash: body.password || "1234",
-      plainPassword: body.password || "1234",
+      passwordHash: await hashPassword(body.password),
       ...(aadhaarNumber
         ? {
             aadhaarEncrypted: encryptAadhaarNumber(aadhaarNumber),

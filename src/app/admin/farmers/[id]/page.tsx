@@ -1377,6 +1377,7 @@ export default function FarmerDetailsPage() {
             {tr("New Password", "नवीन पासवर्ड")}
             <input
               type="password"
+              minLength={8}
               value={credentialsForm.password}
               onChange={(event) =>
                 setCredentialsForm((current) => ({ ...current, password: event.target.value }))

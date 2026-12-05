@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb, saveDb } from "@/lib/db";
+import { isAdminRequest, unauthorizedAdminResponse } from "@/lib/admin-auth";
 
 export async function GET() {
   try {
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const db = await getDb();
+    if (!isAdminRequest(req, db)) return unauthorizedAdminResponse();
     const { section, data } = body;
 
     if (section === "companies") {

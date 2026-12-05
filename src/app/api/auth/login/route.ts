@@ -13,6 +13,7 @@ import {
   farmerScheduleView,
   updateScheduleProgressStatuses,
 } from "@/lib/schedule-progress";
+import { verifyPassword } from "@/lib/password";
 
 export async function POST(req: Request) {
   try {
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
     if (role === "ADMIN" || username.includes("@")) {
       if (
         (username.toLowerCase() === db.admin.email.toLowerCase() || username.toLowerCase() === "admin") &&
-        password === db.admin.passwordHash
+        await verifyPassword(password, db.admin.passwordHash)
       ) {
         const response = NextResponse.json({
           success: true,
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
         f.mobile === username.trim()
     );
 
-    if (farmer && (farmer.passwordHash === password || farmer.plainPassword === password)) {
+    if (farmer && await verifyPassword(password, farmer.passwordHash)) {
       if (!farmer.isActive) {
         const response = NextResponse.json(
           { success: false, message: "Your account is inactive. Please contact Bharathi Krushi Seva Kendra." },

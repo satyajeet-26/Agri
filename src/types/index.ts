@@ -185,7 +185,6 @@ export interface Farmer {
   // Login
   username: string;
   passwordHash: string;
-  plainPassword?: string;
   aadhaarEncrypted?: string;
   aadhaarLastFour?: string;
   aadhaarNumber?: string;

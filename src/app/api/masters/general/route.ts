@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { getDb, saveDb } from "@/lib/db";
+import { isAdminRequest, unauthorizedAdminResponse } from "@/lib/admin-auth";
+import { hashPassword } from "@/lib/password";
+import { randomBytes } from "crypto";
 
 export async function GET() {
   try {
@@ -28,6 +31,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const db = await getDb();
+    if (!isAdminRequest(req, db)) return unauthorizedAdminResponse();
     const { section, data } = body;
 
     if (["states", "districts", "talukas", "villages"].includes(section)) {
@@ -68,7 +72,16 @@ export async function POST(req: Request) {
       db.shop = { ...db.shop, ...data };
     } else if (section === "admin_login") {
       if (data.email) db.admin.email = data.email;
-      if (data.password) db.admin.passwordHash = data.password;
+      if (typeof data.password === "string" && data.password) {
+        if (data.password.length < 8) {
+          return NextResponse.json(
+            { success: false, error: "Admin password must be at least 8 characters." },
+            { status: 400 }
+          );
+        }
+        db.admin.passwordHash = await hashPassword(data.password);
+        db.admin.sessionSecret = randomBytes(32).toString("hex");
+      }
     } else if (section === "years") {
       db.years = data;
     } else if (section === "units") {
@@ -104,6 +117,7 @@ export async function DELETE(req: Request) {
     }
 
     const db = await getDb();
+    if (!isAdminRequest(req, db)) return unauthorizedAdminResponse();
     if (section === "states") {
       if (!db.states.some((state) => state.id === id)) {
         return NextResponse.json({ success: false, error: "State not found." }, { status: 404 });

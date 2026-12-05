@@ -877,6 +877,7 @@ export default function GeneralMasterPage() {
               </label>
               <input
                 type="password"
+                minLength={8}
                 value={adminPassword}
                 onChange={(e) => setAdminPassword(e.target.value)}
                 placeholder={mr ? "नवीन पासवर्ड टाका" : "Enter new password"}

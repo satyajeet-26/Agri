@@ -6,14 +6,15 @@ export const FARMER_SESSION_COOKIE = "agri_farmer_session";
 const FARMER_SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
 function getSigningSecret(db: DatabaseSchema): string {
-  return (
+  const configuredSecret =
     process.env.FARMER_SESSION_SECRET?.trim() ||
     process.env.ADMIN_SESSION_SECRET?.trim() ||
     process.env.SUPABASE_SECRET_KEY?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    db.admin.sessionSecret ||
-    db.admin.passwordHash
-  );
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const sessionSecret = db.admin.sessionSecret || db.admin.passwordHash;
+  return configuredSecret
+    ? `${configuredSecret}:${sessionSecret}`
+    : sessionSecret;
 }
 
 function sign(payload: string, db: DatabaseSchema): string {

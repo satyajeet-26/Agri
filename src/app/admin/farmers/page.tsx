@@ -863,9 +863,10 @@ export default function FarmerMasterPage() {
                     <input
                       type="password"
                       required
+                      minLength={8}
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
-                      placeholder={mr ? "लॉगिन पासवर्ड सेट करा" : "Set login password"}
+                      placeholder={mr ? "किमान ८ अक्षरे" : "At least 8 characters"}
                       className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-mono"
                     />
                   </div>

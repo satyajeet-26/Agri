@@ -7,6 +7,7 @@ import {
   PersonalizedFertilizerItem,
   PersonalizedSprayItem,
 } from "@/types";
+import { hashPassword, isPasswordHash } from "@/lib/password";
 
 const DATA_DIR = path.join(process.cwd(), "src", "data");
 const DB_FILE = path.join(DATA_DIR, "krushi_db.json");
@@ -430,7 +431,6 @@ const INITIAL_DATABASE: DatabaseSchema = {
       village: "",
       username: "ramesh",
       passwordHash: "1234",
-      plainPassword: "1234",
       isActive: true,
       plots: [
         {
@@ -559,7 +559,6 @@ const INITIAL_DATABASE: DatabaseSchema = {
       village: "",
       username: "suresh",
       passwordHash: "1234",
-      plainPassword: "1234",
       isActive: true,
       plots: [
         {
@@ -673,12 +672,98 @@ function cloneInitialDatabase(): DatabaseSchema {
   return JSON.parse(JSON.stringify(INITIAL_DATABASE)) as DatabaseSchema;
 }
 
+function getProductionAdminPassword(): string {
+  const password = process.env.ADMIN_INITIAL_PASSWORD;
+  if (!password || password.length < 12) {
+    throw new Error(
+      "Set ADMIN_INITIAL_PASSWORD to a password of at least 12 characters before using the production database."
+    );
+  }
+  return password;
+}
+
+async function prepareProductionCredentials(data: DatabaseSchema): Promise<boolean> {
+  if (!process.env.VERCEL) return false;
+  let changed = false;
+
+  if (data.admin.passwordHash === "admin123") {
+    data.admin.passwordHash = await hashPassword(getProductionAdminPassword());
+    data.admin.email = process.env.ADMIN_INITIAL_EMAIL?.trim() || data.admin.email;
+    data.admin.sessionSecret = randomBytes(32).toString("hex");
+    changed = true;
+  }
+
+  const demoFarmers = new Set(
+    data.farmers
+      .filter(
+        (farmer) =>
+          (farmer.id === "fm-001" &&
+            farmer.username === "ramesh" &&
+            farmer.name === "Demo Farmer One") ||
+          (farmer.id === "fm-002" &&
+            farmer.username === "suresh" &&
+            farmer.name === "Demo Farmer Two")
+      )
+      .map((farmer) => farmer.id)
+  );
+  if (demoFarmers.size > 0) {
+    data.farmers = data.farmers.filter((farmer) => !demoFarmers.has(farmer.id));
+    data.scheduleProgress = data.scheduleProgress.filter(
+      (entry) => !demoFarmers.has(entry.farmerId)
+    );
+    data.scheduleDayNotes = data.scheduleDayNotes.filter(
+      (entry) => !demoFarmers.has(entry.farmerId)
+    );
+    data.scheduleExtensionHistory = data.scheduleExtensionHistory.filter(
+      (entry) => !demoFarmers.has(entry.farmerId)
+    );
+    data.farmerNotifications = data.farmerNotifications.filter(
+      (entry) => !demoFarmers.has(entry.farmerId)
+    );
+    data.farmDiaryEntries = data.farmDiaryEntries.filter(
+      (entry) => !demoFarmers.has(entry.farmerId)
+    );
+    changed = true;
+  }
+
+  return changed;
+}
+
+async function migrateLegacyPasswords(data: DatabaseSchema): Promise<boolean> {
+  let changed = false;
+  if (!isPasswordHash(data.admin.passwordHash)) {
+    if (!data.admin.passwordHash) {
+      throw new Error("The administrator account has no password configured.");
+    }
+    data.admin.passwordHash = await hashPassword(data.admin.passwordHash);
+    changed = true;
+  }
+
+  for (const farmer of data.farmers) {
+    const storedPlainPassword = Reflect.get(farmer, "plainPassword");
+    const legacyPassword =
+      typeof storedPlainPassword === "string" && storedPlainPassword
+        ? storedPlainPassword
+        : farmer.passwordHash;
+    if (!isPasswordHash(farmer.passwordHash)) {
+      if (!legacyPassword) {
+        throw new Error(`Farmer account ${farmer.id} has no password configured.`);
+      }
+      farmer.passwordHash = await hashPassword(legacyPassword);
+      changed = true;
+    }
+    if (Reflect.deleteProperty(farmer, "plainPassword")) {
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export function toPublicFarmer(
   farmer: Farmer
 ): Omit<
   Farmer,
   | "passwordHash"
-  | "plainPassword"
   | "aadhaarEncrypted"
   | "aadhaarLastFour"
   | "profilePhotoDataUrl"
@@ -828,7 +913,10 @@ async function getSupabaseDatabase(
     const hasSessionSecret = Boolean(state.admin?.sessionSecret);
     const hasLegacyDemoTagline = state.shop?.tagline === LEGACY_DEMO_TAGLINE;
     const normalized = normalizeDatabase(state);
-    if (!hasSessionSecret || hasLegacyDemoTagline) {
+    let changed = !hasSessionSecret || hasLegacyDemoTagline;
+    changed = (await prepareProductionCredentials(normalized)) || changed;
+    changed = (await migrateLegacyPasswords(normalized)) || changed;
+    if (changed) {
       await saveSupabaseDatabase(url, serviceRoleKey, normalized);
     }
     return normalized;
@@ -854,13 +942,14 @@ async function saveSupabaseDatabase(
   });
 }
 
-function getLocalDatabase(): DatabaseSchema {
+async function getLocalDatabase(): Promise<DatabaseSchema> {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     if (!fs.existsSync(DB_FILE)) {
       const initialDatabase = cloneInitialDatabase();
+      await migrateLegacyPasswords(initialDatabase);
       fs.writeFileSync(DB_FILE, JSON.stringify(initialDatabase, null, 2), "utf-8");
       return initialDatabase;
     }
@@ -869,7 +958,9 @@ function getLocalDatabase(): DatabaseSchema {
     const hasSessionSecret = Boolean(data.admin?.sessionSecret);
     const hasLegacyDemoTagline = data.shop?.tagline === LEGACY_DEMO_TAGLINE;
     const normalized = normalizeDatabase(data);
-    if (!hasSessionSecret || hasLegacyDemoTagline) {
+    let changed = !hasSessionSecret || hasLegacyDemoTagline;
+    changed = (await migrateLegacyPasswords(normalized)) || changed;
+    if (changed) {
       fs.writeFileSync(DB_FILE, JSON.stringify(normalized, null, 2), "utf-8");
     }
     return normalized;
@@ -888,6 +979,15 @@ export async function getDb(): Promise<DatabaseSchema> {
     }
 
     const initialDatabase = cloneInitialDatabase();
+    initialDatabase.admin.email =
+      process.env.ADMIN_INITIAL_EMAIL?.trim() || initialDatabase.admin.email;
+    if (process.env.VERCEL) {
+      initialDatabase.admin.passwordHash = await hashPassword(
+        getProductionAdminPassword()
+      );
+      initialDatabase.farmers = [];
+    }
+    await migrateLegacyPasswords(initialDatabase);
     await saveSupabaseDatabase(supabase.url, supabase.serviceRoleKey, initialDatabase);
     return initialDatabase;
   }
@@ -905,11 +1005,13 @@ export async function getDb(): Promise<DatabaseSchema> {
       `Supabase is required in Vercel. Missing environment variable(s): ${missingVariables.join(", ")}.`
     );
   }
-  const localDatabase = getLocalDatabase();
+  const localDatabase = await getLocalDatabase();
   return localDatabase;
 }
 
 export async function saveDb(data: DatabaseSchema): Promise<void> {
+  await prepareProductionCredentials(data);
+  await migrateLegacyPasswords(data);
   const supabase = getSupabaseConfig();
   if (supabase) {
     await saveSupabaseDatabase(supabase.url, supabase.serviceRoleKey, data);
