@@ -320,6 +320,12 @@ export default function FarmerPanelPage() {
           </div>
 
           <div className="flex items-center space-x-2">
+            <Link
+              href="/farmer/subscription"
+              className="rounded-lg bg-white/10 px-2 py-1.5 text-[11px] font-bold text-white hover:bg-white/20"
+            >
+              {lang === "mr" ? "सदस्यत्व" : "Subscription"}
+            </Link>
             {/* Language toggle */}
             <div className="flex items-center bg-emerald-900/80 rounded-lg p-0.5 border border-emerald-700">
               <button

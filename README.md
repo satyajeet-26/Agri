@@ -245,6 +245,65 @@ Never expose the Supabase secret or AI provider key through a `NEXT_PUBLIC_`
 variable. Farmers must consent before their farm context is sent to the
 configured AI provider.
 
+### Farmer Annual Subscriptions
+
+The optional farmer membership is an annual INR plan. Its initial price is
+₹500; administrators can change the centrally stored price for future orders.
+The website and Android app use the same subscription records and payment APIs
+through the configured production backend.
+
+Subscription access is verified on the server. Farmers can still log in, view
+membership/payment history, renew, and contact the consultancy after expiry.
+Protected farmer APIs require an active subscription; administrator APIs are
+not subscription-gated. Expiry never deletes farmer profiles, plots, schedules,
+diary entries, or payment history. An active renewal starts at the current
+expiry date; a renewal after expiry starts at the captured payment time.
+
+Before enabling subscriptions:
+
+1. Review `supabase/migrations/20261205_farmer_subscriptions.sql` and apply it
+   manually to the intended Supabase project. The app does not apply migrations.
+   The migration adds private service-role-only tables and idempotent database
+   functions; it does not modify or delete existing farmer data.
+2. Set the subscription variables from `.env.example` locally and in Vercel.
+   Razorpay key ID, key secret, and webhook secret must remain server-side.
+   Never use `NEXT_PUBLIC_` for a credential. The key ID is returned only to an
+   authenticated farmer when creating an order.
+3. Configure a Razorpay webhook to
+   `https://<your-production-domain>/api/subscription/webhook` and subscribe to
+   `payment.captured`, `payment.authorized`, and `payment.failed`. Set the
+   webhook signing secret as `RAZORPAY_WEBHOOK_SECRET`. Payment signatures are
+   checked and Razorpay is queried server-side; only a captured payment
+   activates access. Repeated webhooks and payment verification calls do not
+   extend a subscription more than once.
+4. Configure an approved WhatsApp Cloud API message template using the selected
+   `WHATSAPP_SUBSCRIPTION_LANGUAGE`. The template body must accept two text
+   parameters: farmer name and expiry date. The default language is Marathi
+   (`mr`); use an approved English template and set `en` if preferred. Add
+   `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`,
+   `WHATSAPP_GRAPH_API_VERSION`, and `WHATSAPP_SUBSCRIPTION_TEMPLATE`. Missing
+   credentials or invalid phone numbers are recorded as failed deliveries; the
+   app does not report a WhatsApp send as successful unless the Cloud API
+   accepts it.
+5. Set a random `CRON_SECRET` in Vercel. `vercel.json` schedules the daily job
+   at 03:00 UTC (08:30 India time). The job claims due reminders safely and
+   records in-app and WhatsApp delivery attempts. In-app reminders are shown in
+   each farmer's subscription page.
+6. Configure Razorpay test credentials and a test webhook before accepting
+   live payments. Verify the whole checkout/capture/refund/support workflow
+   using Razorpay's test mode. Apply the migration and deploy only after
+   reviewing and approving those operational changes.
+
+Administrators can search/filter farmer access, review payment and manual-grant
+audit history, export a CSV, change the annual plan price, and grant/extend a
+subscription with a required audit reason from **Farmer Subscriptions**. Price
+changes affect new orders only; existing orders retain their recorded amount.
+`npm test` runs the focused session, access, and signature tests. The
+database-level renewal/idempotency checks are in
+`supabase/tests/farmer_subscriptions.sql`; run them only against an isolated
+test database after applying the migration there. The script uses a transaction
+and rolls its synthetic records back.
+
 ---
 
 ## 🛠️ Technology Stack

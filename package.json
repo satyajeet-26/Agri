@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test tests/subscription-crypto.test.mjs tests/subscription-auth.test.mjs tests/subscription-access.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

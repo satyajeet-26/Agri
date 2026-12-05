@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, saveDb, cloneMasterScheduleForPlot } from "@/lib/db";
 import { isAdminRequest, unauthorizedAdminResponse } from "@/lib/admin-auth";
 import { isFarmerRequest } from "@/lib/farmer-auth";
+import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 import { PersonalizedSprayItem, PersonalizedFertilizerItem } from "@/types";
 import {
   dateFromCropDay,
@@ -31,6 +32,10 @@ export async function GET(
         { success: false, message: "Authentication is required." },
         { status: 401 }
       );
+    }
+    if (!isAdmin) {
+      const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+      if (subscriptionResponse) return subscriptionResponse;
     }
 
     const farmer = db.farmers.find((entry) => entry.id === id);

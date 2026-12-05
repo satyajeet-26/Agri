@@ -8,6 +8,7 @@ import {
   updateScheduleProgressStatuses,
 } from "@/lib/schedule-progress";
 import { isFarmerRequest } from "@/lib/farmer-auth";
+import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 import { getDateInIndia } from "@/lib/schedule-date";
 import { hashPassword } from "@/lib/password";
 import {
@@ -49,6 +50,10 @@ export async function GET(
         { success: false, message: "Authentication is required." },
         { status: 401 }
       );
+    }
+    if (!isAdmin) {
+      const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+      if (subscriptionResponse) return subscriptionResponse;
     }
 
     const farmer = db.farmers.find((f) => f.id === id);

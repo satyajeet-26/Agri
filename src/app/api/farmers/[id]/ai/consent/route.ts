@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isFarmerRequest } from "@/lib/farmer-auth";
+import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 import {
   AiStorageNotConfiguredError,
   getAiConsent,
@@ -20,6 +21,8 @@ export async function GET(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     return NextResponse.json({
       success: true,
       consent: await getAiConsent(id),
@@ -48,6 +51,8 @@ export async function POST(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     await saveAiConsent(id, "2026-11-27-v1");
     return NextResponse.json({ success: true, consentVersion: "2026-11-27-v1" });
   } catch (error: unknown) {

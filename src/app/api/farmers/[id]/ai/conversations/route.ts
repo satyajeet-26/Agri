@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isFarmerRequest } from "@/lib/farmer-auth";
+import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 import {
   AiStorageNotConfiguredError,
   createAiConversation,
@@ -21,6 +22,8 @@ export async function GET(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     return NextResponse.json({
       success: true,
       conversations: await listFarmerConversations(id),
@@ -49,6 +52,8 @@ export async function POST(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     const body = await request.json();
     const language = isAiLanguage(body?.language) ? body.language : "en";
     const title =

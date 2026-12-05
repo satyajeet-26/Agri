@@ -8,6 +8,8 @@ import {
   getFarmerSession,
 } from "@/lib/farmer-auth";
 import { farmerScheduleView } from "@/lib/schedule-progress";
+import { getFarmerSubscription } from "@/lib/subscription-store";
+import { isSubscriptionActive } from "@/lib/subscription-auth";
 
 function hasCookie(request: Request, name: string): boolean {
   return (request.headers.get("cookie") || "")
@@ -48,6 +50,17 @@ export async function GET(request: Request) {
     );
 
     if (farmer) {
+      let subscriptionActive = false;
+      try {
+        subscriptionActive = isSubscriptionActive(
+          await getFarmerSubscription(farmer.id)
+        );
+      } catch (error: unknown) {
+        console.error("Unable to verify farmer subscription during session check.", {
+          farmerId: farmer.id,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+      }
       return jsonResponse({
         success: true,
         authenticated: true,
@@ -60,7 +73,10 @@ export async function GET(request: Request) {
           village: farmer.village,
           taluka: farmer.taluka,
           district: farmer.district,
-          plots: farmerScheduleView(farmer, db.scheduleProgress).plots,
+          plots: subscriptionActive
+            ? farmerScheduleView(farmer, db.scheduleProgress).plots
+            : [],
+          subscriptionRequired: !subscriptionActive,
         },
       });
     }

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { isFarmerRequest } from "@/lib/farmer-auth";
+import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 import { FarmDiaryActivityType, FarmDiaryEntry } from "@/types";
 
 const ACTIVITY_TYPES: FarmDiaryActivityType[] = [
@@ -148,6 +149,10 @@ export async function authorizeDiaryRequest(request: Request, farmerId: string) 
         { status: 401 }
       ),
     };
+  }
+  if (!isAdmin) {
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(farmerId);
+    if (subscriptionResponse) return { response: subscriptionResponse };
   }
   const farmer = db.farmers.find((entry) => entry.id === farmerId);
   if (!farmer) {

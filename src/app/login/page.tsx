@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { User, Lock, ArrowRight } from "lucide-react";
 import { ShopProfile } from "@/types";
 import { useLanguage } from "@/components/LanguageContext";
 
 export default function LoginPage() {
+  const router = useRouter();
   const { lang, setLang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"farmer" | "admin">("farmer");
   const [username, setUsername] = useState("");
@@ -45,8 +47,12 @@ export default function LoginPage() {
             "agri_user",
             JSON.stringify({ role: result.role, ...result.user })
           );
-          window.location.replace(
-            result.role === "ADMIN" ? "/admin" : "/farmer"
+          router.replace(
+            result.role === "ADMIN"
+              ? "/admin"
+              : result.user.subscriptionRequired
+                ? "/farmer/subscription"
+                : "/farmer"
           );
         }
       } catch (sessionError: unknown) {
@@ -62,7 +68,7 @@ export default function LoginPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     fetch("/api/masters/general")
@@ -116,9 +122,11 @@ export default function LoginPage() {
         );
 
         if (json.role === "ADMIN") {
-          window.location.href = "/admin";
+          router.push("/admin");
+        } else if (json.user?.subscriptionRequired) {
+          router.push("/farmer/subscription");
         } else {
-          window.location.href = "/farmer";
+          router.push("/farmer");
         }
       } else {
         setError(

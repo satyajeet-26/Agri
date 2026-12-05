@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isFarmerRequest } from "@/lib/farmer-auth";
+import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 import { buildFarmerAiContext } from "@/lib/ai-context";
 import { buildAiSystemPrompt, detectRecommendationRisk } from "@/lib/ai-prompt";
 import { generateAiAnswer, AiProviderNotConfiguredError } from "@/lib/ai-provider";
@@ -55,6 +56,8 @@ export async function GET(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     const conversation = await getAiConversation(conversationId, id);
     if (!conversation) {
       return NextResponse.json(
@@ -87,6 +90,8 @@ export async function POST(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     const farmer = db.farmers.find((entry) => entry.id === id);
     if (!farmer || !farmer.isActive) {
       return NextResponse.json(

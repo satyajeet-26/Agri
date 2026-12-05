@@ -23,6 +23,7 @@ import {
   CalendarDays,
   Store,
   Bot,
+  CreditCard,
 } from "lucide-react";
 import { useLanguage } from "./LanguageContext";
 
@@ -68,6 +69,12 @@ export function Sidebar() {
       icon: Users,
       href: "/admin/farmers",
       badge: t("plotsCustom"),
+    },
+    {
+      title: "Farmer Subscriptions",
+      icon: CreditCard,
+      href: "/admin/subscriptions",
+      badge: "Annual plan",
     },
     {
       title: `6. ${t("setDays")}`,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isFarmerRequest } from "@/lib/farmer-auth";
+import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 import {
   AiStorageNotConfiguredError,
   deleteAiConversation,
@@ -23,6 +24,8 @@ export async function GET(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     const conversation = await getAiConversation(conversationId, id);
     if (!conversation) {
       return NextResponse.json(
@@ -59,6 +62,8 @@ export async function PATCH(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     const body = await request.json();
     await updateAiConversation(conversationId, id, {
       ...(body?.status === "open" || body?.status === "resolved"
@@ -91,6 +96,8 @@ export async function DELETE(
         { status: 401 }
       );
     }
+    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
+    if (subscriptionResponse) return subscriptionResponse;
     await deleteAiConversation(conversationId, id);
     return NextResponse.json({ success: true });
   } catch (error: unknown) {

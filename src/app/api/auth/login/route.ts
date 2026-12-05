@@ -14,6 +14,8 @@ import {
   updateScheduleProgressStatuses,
 } from "@/lib/schedule-progress";
 import { verifyPassword } from "@/lib/password";
+import { getFarmerSubscription } from "@/lib/subscription-store";
+import { isSubscriptionActive } from "@/lib/subscription-auth";
 
 export async function POST(req: Request) {
   try {
@@ -90,6 +92,18 @@ export async function POST(req: Request) {
         await saveDb(db);
       }
 
+      let subscriptionActive = false;
+      try {
+        subscriptionActive = isSubscriptionActive(
+          await getFarmerSubscription(farmer.id)
+        );
+      } catch (error: unknown) {
+        console.error("Unable to verify farmer subscription during login.", {
+          farmerId: farmer.id,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+      }
+
       const response = NextResponse.json({
         success: true,
         role: "FARMER",
@@ -101,7 +115,10 @@ export async function POST(req: Request) {
           village: farmer.village,
           taluka: farmer.taluka,
           district: farmer.district,
-          plots: farmerScheduleView(farmer, db.scheduleProgress).plots,
+          plots: subscriptionActive
+            ? farmerScheduleView(farmer, db.scheduleProgress).plots
+            : [],
+          subscriptionRequired: !subscriptionActive,
         },
       });
       clearAdminSessionCookie(response);
