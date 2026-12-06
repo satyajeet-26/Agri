@@ -1,4 +1,4 @@
-import { getSupabaseConfig, supabaseRequest } from "@/lib/db";
+import { supabaseRequest } from "@/lib/db";
 
 export interface SubscriptionPlan {
   id: number;
@@ -87,11 +87,25 @@ export class SubscriptionStorageNotConfiguredError extends Error {
 }
 
 function getSubscriptionDatabaseConfig() {
-  const config = getSupabaseConfig();
-  if (!config) {
+  const url = process.env.PAYMENT_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const serviceRoleKey =
+    process.env.PAYMENT_SUPABASE_SECRET_KEY?.trim() ||
+    process.env.PAYMENT_SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !serviceRoleKey) {
     throw new SubscriptionStorageNotConfiguredError();
   }
-  return config;
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new SubscriptionStorageNotConfiguredError();
+  }
+  if (parsedUrl.protocol !== "https:") {
+    throw new SubscriptionStorageNotConfiguredError();
+  }
+
+  return { url, serviceRoleKey };
 }
 
 async function databaseRequest(path: string, init?: RequestInit): Promise<Response> {
