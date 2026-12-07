@@ -3,7 +3,7 @@ import test from "node:test";
 import { loadTypeScriptModule } from "./load-typescript.mjs";
 
 const subscriptionAuth = loadTypeScriptModule("../src/lib/subscription-auth.ts", {
-  "next/server": { NextResponse: { json: () => ({}) } },
+  "next/server": { NextResponse: { json: (body, options) => ({ body, options }) } },
   "@/lib/db": { getDb: async () => ({}) },
   "@/lib/farmer-auth": { getFarmerSession: () => null },
   "@/lib/subscription-store": { getFarmerSubscription: async () => null },
@@ -28,4 +28,11 @@ test("subscription access requires active status and an expiry in the future", (
     subscriptionAuth.isSubscriptionActive({ status: "active", expiry_date: "invalid" }),
     false
   );
+});
+
+test("missing subscription database objects produce a migration-specific error", () => {
+  const response = subscriptionAuth.subscriptionStorageErrorResponse(
+    new Error("Supabase database request failed (404).")
+  );
+  assert.match(response.body.message, /Apply all farmer-subscription migrations/);
 });

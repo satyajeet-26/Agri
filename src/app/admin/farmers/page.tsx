@@ -18,6 +18,7 @@ import {
   Grid,
   Calendar,
   X,
+  Gift,
 } from "lucide-react";
 import { formatArea, calculateTotalGuntha } from "@/lib/area";
 import { readPhotoDataUrl } from "@/lib/farmer-photo";
@@ -56,6 +57,20 @@ export default function FarmerMasterPage() {
   const [loading, setLoading] = useState(true);
   const [savingFarmer, setSavingFarmer] = useState(false);
   const [deletingFarmerId, setDeletingFarmerId] = useState<string | null>(null);
+  const [freeAccessFarmer, setFreeAccessFarmer] = useState<Farmer | null>(null);
+  const [freeAccessMonths, setFreeAccessMonths] = useState("12");
+  const [freeAccessReason, setFreeAccessReason] = useState("");
+  const [grantingFreeAccess, setGrantingFreeAccess] = useState(false);
+  const [stoppingFreeAccess, setStoppingFreeAccess] = useState(false);
+  const [freeAccessStatus, setFreeAccessStatus] = useState({
+    loading: false,
+    canRevoke: false,
+    error: "",
+  });
+  const [freeAccessFarmerIds, setFreeAccessFarmerIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [freeAccessListError, setFreeAccessListError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -175,6 +190,87 @@ export default function FarmerMasterPage() {
   useEffect(() => {
     void Promise.resolve().then(loadData);
   }, [loadData]);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/admin/subscriptions/access", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (response.status === 401) {
+          router.replace("/login");
+          throw new Error("Your admin session has expired. Please sign in again.");
+        }
+        if (
+          !response.ok ||
+          !result.success ||
+          !Array.isArray(result.farmerIds) ||
+          !result.farmerIds.every((farmerId: unknown) => typeof farmerId === "string")
+        ) {
+          throw new Error(result.message || "Could not load free-access status.");
+        }
+        if (active) {
+          setFreeAccessFarmerIds(new Set<string>(result.farmerIds));
+          setFreeAccessListError("");
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setFreeAccessListError(
+            error instanceof Error ? error.message : "Could not load free-access status."
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (!freeAccessFarmer) return;
+
+    let active = true;
+    void fetch(
+      `/api/admin/subscriptions/${encodeURIComponent(freeAccessFarmer.id)}/revoke`,
+      { cache: "no-store" }
+    )
+      .then(async (response) => {
+        const result = await response.json();
+        if (response.status === 401) {
+          router.replace("/login");
+          throw new Error("Your admin session has expired. Please sign in again.");
+        }
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Could not check the farmer's access.");
+        }
+        if (active) {
+          setFreeAccessFarmerIds((current) => {
+            const next = new Set(current);
+            if (result.canRevoke) next.add(freeAccessFarmer.id);
+            else next.delete(freeAccessFarmer.id);
+            return next;
+          });
+          setFreeAccessStatus({
+            loading: false,
+            canRevoke: Boolean(result.canRevoke),
+            error: "",
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setFreeAccessStatus({
+            loading: false,
+            canRevoke: false,
+            error: error instanceof Error ? error.message : "Could not check the farmer's access.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [freeAccessFarmer, router]);
 
   const showNotification = (type: "success" | "error", text: string) => {
     setMessage({ type, text });
@@ -334,6 +430,105 @@ export default function FarmerMasterPage() {
     }
   };
 
+  const handleGrantFreeAccess = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!freeAccessFarmer) return;
+
+    setGrantingFreeAccess(true);
+    try {
+      const response = await fetch(
+        `/api/admin/subscriptions/${encodeURIComponent(freeAccessFarmer.id)}/grant`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            durationMonths: Number(freeAccessMonths),
+            reason: freeAccessReason,
+          }),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not grant free access.");
+      }
+
+      showNotification(
+        "success",
+        mr
+          ? `${freeAccessFarmer.name} यांना ${freeAccessMonths} महिन्यांचा मोफत प्रवेश दिला.`
+          : `Granted ${freeAccessMonths} months of free access to ${freeAccessFarmer.name}.`
+      );
+      setFreeAccessFarmerIds((current) => new Set(current).add(freeAccessFarmer.id));
+      setFreeAccessFarmer(null);
+      setFreeAccessMonths("12");
+      setFreeAccessReason("");
+      await loadData();
+    } catch (error: unknown) {
+      showNotification(
+        "error",
+        error instanceof Error ? error.message : "Could not grant free access."
+      );
+    } finally {
+      setGrantingFreeAccess(false);
+    }
+  };
+
+  const handleStopFreeAccess = async (farmer: Farmer) => {
+    const confirmation = mr
+      ? `${farmer.name} यांचा मोफत प्रवेश बंद करायचा आहे का? यामुळे आधीचे सशुल्क सदस्यत्व बंद होणार नाही.`
+      : `Stop administrator-granted access for ${farmer.name}? Any previous paid access will remain intact.`;
+    if (!window.confirm(confirmation)) return;
+
+    setStoppingFreeAccess(true);
+    try {
+      const response = await fetch(
+        `/api/admin/subscriptions/${encodeURIComponent(farmer.id)}/revoke`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }
+      );
+      const result = await response.json();
+      if (response.status === 401) {
+        router.replace("/login");
+        throw new Error("Your admin session has expired. Please sign in again.");
+      }
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not stop free access.");
+      }
+
+      showNotification(
+        "success",
+        result.stillActive
+          ? mr
+            ? "मोफत प्रवेश बंद केला. आधीचे सशुल्क सदस्यत्व सुरू आहे."
+            : "Free access stopped. The previous paid subscription remains active."
+          : mr
+            ? "मोफत प्रवेश बंद केला."
+            : "Free access stopped."
+      );
+      setFreeAccessFarmerIds((current) => {
+        const next = new Set(current);
+        next.delete(farmer.id);
+        return next;
+      });
+      if (freeAccessFarmer?.id === farmer.id) {
+        setFreeAccessFarmer(null);
+        setFreeAccessReason("");
+        setFreeAccessMonths("12");
+      }
+      await loadData();
+    } catch (error: unknown) {
+      showNotification(
+        "error",
+        error instanceof Error ? error.message : "Could not stop free access."
+      );
+    } finally {
+      setStoppingFreeAccess(false);
+    }
+  };
+
   const filteredFarmers = farmers.filter(
     (f) =>
       f.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -365,6 +560,7 @@ export default function FarmerMasterPage() {
           <span>{loadError}</span>
           <button
             type="button"
+            disabled={stoppingFreeAccess || grantingFreeAccess}
             onClick={() => {
               setLoading(true);
               void loadData();
@@ -388,6 +584,11 @@ export default function FarmerMasterPage() {
             <CheckCircle className="h-5 w-5 shrink-0" />
           ) : (
             <AlertCircle className="h-5 w-5 shrink-0" />
+          )}
+          {freeAccessListError && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              {freeAccessListError}
+            </div>
           )}
           <span>{message.text}</span>
         </div>
@@ -518,6 +719,35 @@ export default function FarmerMasterPage() {
 
                       <button
                         type="button"
+                        onClick={() => {
+                          if (freeAccessFarmerIds.has(f.id)) {
+                            void handleStopFreeAccess(f);
+                          } else {
+                            setFreeAccessStatus({ loading: true, canRevoke: false, error: "" });
+                            setFreeAccessFarmer(f);
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold ${
+                          freeAccessFarmerIds.has(f.id)
+                            ? "border-red-300 text-red-800 hover:bg-red-50"
+                            : "border-emerald-700 text-emerald-800 hover:bg-emerald-50"
+                        }`}
+                        title={
+                          freeAccessFarmerIds.has(f.id)
+                            ? mr ? "मोफत प्रवेश बंद करा" : "Stop free access"
+                            : mr ? "मोफत सदस्यत्व प्रवेश द्या" : "Grant free subscription access"
+                        }
+                      >
+                        <Gift className="h-3.5 w-3.5" />
+                        <span>
+                          {freeAccessFarmerIds.has(f.id)
+                            ? mr ? "प्रवेश बंद करा" : "Stop access"
+                            : mr ? "मोफत प्रवेश" : "Free access"}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => handleDeleteFarmer(f.id)}
                         disabled={deletingFarmerId !== null}
                         className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -533,6 +763,121 @@ export default function FarmerMasterPage() {
           </table>
         </div>
       </div>
+
+      {freeAccessFarmer && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4">
+          <form
+            onSubmit={handleGrantFreeAccess}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-950">
+                  {mr ? "मोफत सदस्यत्व प्रवेश द्या" : "Grant free subscription access"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {freeAccessFarmer.name} · {freeAccessFarmer.mobile}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFreeAccessFarmer(null)}
+                disabled={grantingFreeAccess || stoppingFreeAccess}
+                aria-label={mr ? "बंद करा" : "Close"}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <label className="mt-4 block text-sm font-semibold text-slate-700">
+              {mr ? "मोफत प्रवेशाचा कालावधी (महिने)" : "Free access duration (months)"}
+              <input
+                type="number"
+                min="1"
+                max="120"
+                step="1"
+                required
+                value={freeAccessMonths}
+                onChange={(event) => setFreeAccessMonths(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+            </label>
+
+            <label className="mt-4 block text-sm font-semibold text-slate-700">
+              {mr ? "कारण (पर्यायी)" : "Reason (optional)"}
+              <textarea
+                value={freeAccessReason}
+                onChange={(event) => setFreeAccessReason(event.target.value)}
+                maxLength={500}
+                rows={3}
+                className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"
+                placeholder={mr ? "मोफत प्रवेश देण्याचे कारण (ऐच्छिक)" : "Optional: explain why free access is being granted"}
+              />
+            </label>
+            <p className="mt-1 text-xs text-slate-500">
+              {mr
+                ? "कारण रिकामे ठेवल्यास सामान्य कारण ऑडिटमध्ये नोंदवले जाईल. कालावधी १ ते १२० महिने आहे; सक्रिय सदस्यत्व असल्यास हे महिने सध्याच्या समाप्तीनंतर जोडले जातील."
+                : "If left blank, a standard reason is recorded in the audit history. Choose 1 to 120 months; active access is extended after its current expiry."}
+            </p>
+
+            {freeAccessStatus.loading && (
+              <p className="mt-3 text-xs text-slate-500">
+                {mr ? "सध्याचा प्रवेश तपासत आहे…" : "Checking current access…"}
+              </p>
+            )}
+            {freeAccessStatus.error && (
+              <p role="alert" className="mt-3 rounded-lg bg-red-50 p-2 text-xs text-red-800">
+                {freeAccessStatus.error}
+              </p>
+            )}
+            {freeAccessStatus.canRevoke && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <p className="text-xs text-amber-950">
+                  {mr
+                    ? "या शेतकऱ्याचा सध्याचा प्रशासकाने दिलेला प्रवेश बंद करता येईल."
+                    : "This farmer has active administrator-granted access that can be stopped."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleStopFreeAccess(freeAccessFarmer)}
+                  disabled={stoppingFreeAccess || grantingFreeAccess}
+                  className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {stoppingFreeAccess
+                    ? mr ? "बंद करत आहे…" : "Stopping…"
+                    : mr ? "मोफत प्रवेश बंद करा" : "Stop free access"}
+                </button>
+              </div>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setFreeAccessFarmer(null)}
+                disabled={grantingFreeAccess || stoppingFreeAccess}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+              >
+                {mr ? "रद्द करा" : "Cancel"}
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  grantingFreeAccess || stoppingFreeAccess ||
+                  !Number.isInteger(Number(freeAccessMonths)) ||
+                  Number(freeAccessMonths) < 1 ||
+                  Number(freeAccessMonths) > 120
+                }
+                className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+              >
+                {grantingFreeAccess
+                  ? mr ? "जतन करत आहे…" : "Granting…"
+                  : mr ? "मोफत प्रवेश द्या" : "Grant free access"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* ADD FARMER MODAL */}
       {showAddModal && (

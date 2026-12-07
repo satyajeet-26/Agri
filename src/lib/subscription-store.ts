@@ -68,7 +68,7 @@ export interface SubscriptionAdminAudit {
   id: string;
   farmer_id: string;
   admin_email: string;
-  action: "GRANT" | "EXTEND";
+  action: "GRANT" | "EXTEND" | "REVOKE";
   reason: string;
   previous_start_date: string | null;
   previous_expiry_date: string | null;
@@ -87,10 +87,14 @@ export class SubscriptionStorageNotConfiguredError extends Error {
 }
 
 function getSubscriptionDatabaseConfig() {
-  const url = process.env.PAYMENT_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const url = (
+    process.env.PAYMENT_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim()
+  )?.replace(/\/+$/, "");
   const serviceRoleKey =
     process.env.PAYMENT_SUPABASE_SECRET_KEY?.trim() ||
-    process.env.PAYMENT_SUPABASE_SERVICE_ROLE_KEY?.trim();
+    process.env.PAYMENT_SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.SUPABASE_SECRET_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !serviceRoleKey) {
     throw new SubscriptionStorageNotConfiguredError();
   }
@@ -309,6 +313,35 @@ export async function listSubscriptionAdminAudit(): Promise<SubscriptionAdminAud
   return readRows<SubscriptionAdminAudit>(`subscription_admin_audit?${query}`);
 }
 
+export async function getLatestFarmerSubscriptionGrant(
+  farmerId: string
+): Promise<SubscriptionAdminAudit | null> {
+  const query = new URLSearchParams({
+    select: "id,farmer_id,admin_email,action,reason,previous_start_date,previous_expiry_date,new_start_date,new_expiry_date,created_at",
+    farmer_id: `eq.${farmerId}`,
+    action: "in.(GRANT,EXTEND)",
+    order: "created_at.desc,id.desc",
+    limit: "1",
+  });
+  const rows = await readRows<SubscriptionAdminAudit>(
+    `subscription_admin_audit?${query}`
+  );
+  return rows[0] || null;
+}
+
+export async function listFarmerSubscriptionGrantReferences(): Promise<
+  Array<Pick<SubscriptionAdminAudit, "farmer_id" | "new_expiry_date">>
+> {
+  const query = new URLSearchParams({
+    select: "farmer_id,new_expiry_date,created_at,id",
+    action: "in.(GRANT,EXTEND)",
+    order: "created_at.desc,id.desc",
+  });
+  return readAllRows<
+    Pick<SubscriptionAdminAudit, "farmer_id" | "new_expiry_date">
+  >("subscription_admin_audit", query);
+}
+
 export async function activateSubscriptionPayment(input: {
   orderId: string;
   paymentId: string;
@@ -357,6 +390,7 @@ export async function grantFarmerSubscription(input: {
   farmerId: string;
   adminEmail: string;
   reason: string;
+  durationMonths?: number;
 }): Promise<{
   subscriptionId: string;
   action: "GRANT" | "EXTEND";
@@ -364,6 +398,23 @@ export async function grantFarmerSubscription(input: {
   expiryDate: string;
 }> {
   return rpc("grant_farmer_subscription", {
+    p_farmer_id: input.farmerId,
+    p_admin_email: input.adminEmail,
+    p_reason: input.reason,
+    p_duration_months: input.durationMonths ?? 12,
+  });
+}
+
+export async function revokeFarmerSubscription(input: {
+  farmerId: string;
+  adminEmail: string;
+  reason: string;
+}): Promise<{
+  revoked: boolean;
+  stillActive?: boolean;
+  expiryDate?: string;
+}> {
+  return rpc("revoke_farmer_subscription", {
     p_farmer_id: input.farmerId,
     p_admin_email: input.adminEmail,
     p_reason: input.reason,

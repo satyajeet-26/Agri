@@ -261,11 +261,17 @@ expiry date; a renewal after expiry starts at the captured payment time.
 
 Before enabling subscriptions:
 
-1. Review `supabase/migrations/20261205_farmer_subscriptions.sql` and apply it
-   manually to the intended Supabase project. The app does not apply migrations.
-   The migration adds private service-role-only tables and idempotent database
-   functions; it does not modify or delete existing farmer data.
-2. Set the subscription variables from `.env.example` locally and in Vercel.
+1. Review and apply `supabase/migrations/20261205_farmer_subscriptions.sql` and
+   `supabase/migrations/20261207_free_subscription_duration.sql` and
+   `supabase/migrations/20261207190446_revoke_free_access.sql` manually to the
+   intended Supabase project. The app does not apply migrations. These
+   migrations add private service-role-only tables and functions; they do not
+   modify or delete existing farmer data.
+2. Subscription storage uses `SUPABASE_URL` and its server-side key by default.
+   To use a separate Supabase project, set `PAYMENT_SUPABASE_URL` and
+   `PAYMENT_SUPABASE_SECRET_KEY` (or the legacy
+   `PAYMENT_SUPABASE_SERVICE_ROLE_KEY`) from `.env.example`. Configure these
+   locally and in Vercel as needed.
    Razorpay key ID, key secret, and webhook secret must remain server-side.
    Never use `NEXT_PUBLIC_` for a credential. The key ID is returned only to an
    authenticated farmer when creating an order.
@@ -296,8 +302,10 @@ Before enabling subscriptions:
 
 Administrators can search/filter farmer access, review payment and manual-grant
 audit history, export a CSV, change the annual plan price, and grant/extend a
-subscription with a required audit reason from **Farmer Subscriptions**. Price
-changes affect new orders only; existing orders retain their recorded amount.
+subscription with a required audit reason from **Farmer Subscriptions**.
+Administrator-granted access can be stopped from a farmer's **Free access**
+dialog; any earlier paid access period is preserved. Price changes affect new
+orders only; existing orders retain their recorded amount.
 `npm test` runs the focused session, access, and signature tests. The
 database-level renewal/idempotency checks are in
 `supabase/tests/farmer_subscriptions.sql`; run them only against an isolated

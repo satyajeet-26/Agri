@@ -6,6 +6,7 @@ set local timezone = 'UTC';
 do $$
 declare
   v_farmer_id text := 'subscription-test-' || gen_random_uuid()::text;
+  v_grant_farmer_id text := 'subscription-grant-test-' || gen_random_uuid()::text;
   v_order_first text := 'order-test-' || gen_random_uuid()::text;
   v_order_renewal text := 'order-test-' || gen_random_uuid()::text;
   v_order_expired text := 'order-test-' || gen_random_uuid()::text;
@@ -23,7 +24,67 @@ declare
   v_retry_attempt_count integer;
 begin
   insert into public.subscription_farmer_refs (farmer_id)
-  values (v_farmer_id);
+  values (v_farmer_id), (v_grant_farmer_id);
+
+  v_result := public.grant_farmer_subscription(
+    v_grant_farmer_id,
+    'admin@example.test',
+    'Test three-month free access',
+    3,
+    '2024-01-31 12:00:00+00'
+  );
+  select * into v_subscription
+    from public.farmer_subscriptions
+   where farmer_id = v_grant_farmer_id;
+  if v_subscription.start_date <> '2024-01-31 12:00:00+00'
+     or v_subscription.expiry_date <> '2024-04-30 12:00:00+00' then
+    raise exception 'Three-month free access duration was not applied correctly.';
+  end if;
+
+  v_result := public.grant_farmer_subscription(
+    v_grant_farmer_id,
+    'admin@example.test',
+    'Test two-month free extension',
+    2,
+    '2024-04-01 12:00:00+00'
+  );
+  select * into v_subscription
+    from public.farmer_subscriptions
+   where farmer_id = v_grant_farmer_id;
+  if v_subscription.start_date <> '2024-04-30 12:00:00+00'
+     or v_subscription.expiry_date <> '2024-06-30 12:00:00+00' then
+    raise exception 'Free-access extension did not use the requested month count.';
+  end if;
+
+  v_result := public.revoke_farmer_subscription(
+    v_grant_farmer_id,
+    'admin@example.test',
+    'Test undo latest free extension',
+    '2024-04-01 12:00:00+00'
+  );
+  select * into v_subscription
+    from public.farmer_subscriptions
+   where farmer_id = v_grant_farmer_id;
+  if not (v_result->>'revoked')::boolean
+     or v_subscription.status <> 'active'
+     or v_subscription.expiry_date <> '2024-04-30 12:00:00+00' then
+    raise exception 'Revoking an extension did not restore the previous access period.';
+  end if;
+
+  v_result := public.revoke_farmer_subscription(
+    v_grant_farmer_id,
+    'admin@example.test',
+    'Test stop original free grant',
+    '2024-02-01 12:00:00+00'
+  );
+  select * into v_subscription
+    from public.farmer_subscriptions
+   where farmer_id = v_grant_farmer_id;
+  if not (v_result->>'revoked')::boolean
+     or v_subscription.status <> 'expired'
+     or v_subscription.expiry_date <> '2024-02-01 12:00:00+00' then
+    raise exception 'Revoking the original free grant did not stop access.';
+  end if;
 
   insert into public.subscription_payments (
     farmer_id, razorpay_order_id, amount, currency, payment_status

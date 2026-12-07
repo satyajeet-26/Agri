@@ -47,23 +47,32 @@ export async function farmerSubscriptionAccessResponse(
     {
       success: false,
       code: "SUBSCRIPTION_REQUIRED",
-      message: "An active annual subscription is required to use farmer features.",
+      message: "An active subscription is required to use farmer features.",
     },
     { status: 402, headers: { "Cache-Control": "no-store" } }
   );
 }
 
 export function subscriptionStorageErrorResponse(error: unknown): NextResponse {
+  const errorMessage = error instanceof Error ? error.message : "Unknown error";
+  const statusMatch = errorMessage.match(/Supabase database request failed \((\d{3})\)\./);
+  const status = statusMatch?.[1];
+  const message =
+    status === "404"
+      ? "Subscription tables or functions are missing. Apply all farmer-subscription migrations to the Supabase project configured for this app."
+      : status === "401" || status === "403"
+        ? "Supabase rejected the subscription storage credentials. Check the server-side Supabase key and table permissions."
+        : "Subscription service is temporarily unavailable. Please contact the administrator.";
+
   console.error("Subscription storage request failed.", {
     errorName: error instanceof Error ? error.name : "UnknownError",
-    errorMessage: error instanceof Error ? error.message : "Unknown error",
+    errorMessage,
   });
   return NextResponse.json(
     {
       success: false,
       code: "SUBSCRIPTION_STORAGE_UNAVAILABLE",
-      message:
-        "Subscription service is temporarily unavailable. Please contact the administrator.",
+      message,
     },
     { status: 503, headers: { "Cache-Control": "no-store" } }
   );
