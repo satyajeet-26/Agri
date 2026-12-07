@@ -717,6 +717,42 @@ export default function FarmerDetailsPage() {
     }
   };
 
+  const handlePasteScheduleDay = async (sourceDay: number, targetDay: number) => {
+    if (!farmer || !selectedPlot) {
+      throw new Error(tr("Select a plot before copying a schedule day.", "वेळापत्रकाचा दिवस कॉपी करण्यापूर्वी प्लॉट निवडा."));
+    }
+    if (savingAction) {
+      throw new Error(tr("Another update is still being saved.", "दुसरे अपडेट अद्याप जतन होत आहे."));
+    }
+
+    setSavingAction("copy-day");
+    try {
+      const response = await fetchWithTimeout(
+        `/api/farmers/${encodeURIComponent(farmer.id)}/plots/${encodeURIComponent(selectedPlot.id)}/schedule`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "COPY_DAY", sourceDay, targetDay }),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || tr("Unable to copy the schedule day.", "वेळापत्रकाचा दिवस कॉपी करता आला नाही."));
+      }
+
+      setPlotTimelineRefresh((current) => current + 1);
+      showNotification(
+        "success",
+        tr(
+          `Day ${sourceDay} copied to Day ${targetDay}, replacing its schedule and note.`,
+          `दिवस ${sourceDay} दिवस ${targetDay} वर कॉपी केला; तेथील वेळापत्रक आणि सूचना बदलल्या.`
+        )
+      );
+    } finally {
+      setSavingAction(null);
+    }
+  };
+
   const handleEditTimelineSpray = (item: PersonalizedSprayItem) => {
     if (!selectedPlot || savingAction) return;
     setEditingSprayId(item.id);
@@ -1784,6 +1820,7 @@ export default function FarmerDetailsPage() {
               }}
               onSendWhatsApp={handleOpenTimelineWhatsApp}
               onSaveDayNote={handleSaveScheduleDayNote}
+              onPasteDay={handlePasteScheduleDay}
             />
           )}
         </section>

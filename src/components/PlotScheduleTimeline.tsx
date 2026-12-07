@@ -3,9 +3,11 @@
 import { useState } from "react";
 import {
   CheckCircle2,
+  ClipboardPaste,
   ChevronDown,
   ChevronRight,
   Clock3,
+  Copy,
   Droplets,
   Plus,
   Send,
@@ -39,6 +41,7 @@ interface PlotScheduleTimelineProps {
   onAddFertilizer?: (day: number) => void;
   onSendWhatsApp?: (day: number) => void;
   onSaveDayNote?: (day: number, note: string) => Promise<void>;
+  onPasteDay?: (sourceDay: number, targetDay: number) => Promise<void>;
 }
 
 function statusLabel(status: string, language: "en" | "mr"): string {
@@ -80,11 +83,15 @@ export function PlotScheduleTimeline({
   onAddFertilizer,
   onSendWhatsApp,
   onSaveDayNote,
+  onPasteDay,
 }: PlotScheduleTimelineProps) {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
   const [savingNoteDay, setSavingNoteDay] = useState<number | null>(null);
   const [noteSaveError, setNoteSaveError] = useState("");
+  const [copiedDay, setCopiedDay] = useState<number | null>(null);
+  const [pastingDay, setPastingDay] = useState<number | null>(null);
+  const [pasteError, setPasteError] = useState("");
 
   const handleSaveDayNote = async (day: number) => {
     if (!onSaveDayNote) return;
@@ -104,6 +111,40 @@ export function PlotScheduleTimeline({
       );
     } finally {
       setSavingNoteDay(null);
+    }
+  };
+
+  const handlePasteDay = async (targetDay: number) => {
+    if (copiedDay === null || !onPasteDay) return;
+    if (
+      !window.confirm(
+        language === "mr"
+          ? `दिवस ${targetDay} वरील फवारणी, खत आणि सूचना काढून दिवस ${copiedDay} मधील माहितीने बदलायची का? कॉपी केलेल्या नोंदी अपूर्ण म्हणून चिन्हांकित होतील.`
+          : `Replace Day ${targetDay}'s sprays, fertilizers, and admin note with the contents of Day ${copiedDay}? Copied items will be marked pending.`
+      )
+    ) {
+      return;
+    }
+
+    setPastingDay(targetDay);
+    setPasteError("");
+    try {
+      await onPasteDay(copiedDay, targetDay);
+      setNoteDrafts((current) => {
+        const next = { ...current };
+        delete next[targetDay];
+        return next;
+      });
+    } catch (error: unknown) {
+      setPasteError(
+        error instanceof Error
+          ? error.message
+          : language === "mr"
+            ? "वेळापत्रक कॉपी करता आले नाही."
+            : "Unable to paste the schedule."
+      );
+    } finally {
+      setPastingDay(null);
     }
   };
 
@@ -499,6 +540,44 @@ export function PlotScheduleTimeline({
 
                       {admin && (
                         <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCopiedDay(entry.day);
+                              setPasteError("");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-sky-300 px-3 py-2 text-xs font-bold text-sky-800"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                            {language === "mr" ? "हा दिवस कॉपी करा" : "Copy this day"}
+                          </button>
+                          {copiedDay === entry.day && (
+                            <span role="status" className="self-center text-xs font-semibold text-sky-800">
+                              {language === "mr"
+                                ? "कॉपी केले. आता दुसरा दिवस निवडून पेस्ट करा."
+                                : "Copied. Choose another day and paste."}
+                            </span>
+                          )}
+                          {copiedDay !== null && copiedDay !== entry.day && onPasteDay && (
+                            <button
+                              type="button"
+                              onClick={() => void handlePasteDay(entry.day)}
+                              disabled={pastingDay !== null}
+                              className="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+                            >
+                              <ClipboardPaste className="h-3.5 w-3.5" />
+                              {pastingDay === entry.day
+                                ? language === "mr" ? "कॉपी करत आहे..." : "Pasting..."
+                                : language === "mr"
+                                  ? `दिवस ${copiedDay} येथून पेस्ट करा (बदला)`
+                                  : `Paste Day ${copiedDay} here (replace)`}
+                            </button>
+                          )}
+                          {pasteError && (
+                            <p role="alert" className="w-full text-xs text-red-700">
+                              {pasteError}
+                            </p>
+                          )}
                           <button
                             type="button"
                             onClick={() => {

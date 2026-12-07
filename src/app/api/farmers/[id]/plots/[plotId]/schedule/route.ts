@@ -218,6 +218,7 @@ export async function PUT(
       "RESET_TO_MASTER",
       "TOGGLE_COMPLETED",
       "SAVE_DAY_NOTE",
+      "COPY_DAY",
     ];
     if (!supportedActions.includes(action)) {
       return NextResponse.json(
@@ -238,6 +239,169 @@ export async function PUT(
         { success: false, message: "A positive whole-number day and valid scheduled date are required." },
         { status: 400 }
       );
+    }
+
+    if (action === "COPY_DAY") {
+      const sourceDay = Number(body.sourceDay);
+      const targetDay = Number(body.targetDay);
+      if (
+        !Number.isInteger(sourceDay) ||
+        !Number.isInteger(targetDay) ||
+        sourceDay < 1 ||
+        targetDay < 1 ||
+        sourceDay > totalDaysReleased ||
+        targetDay > totalDaysReleased ||
+        sourceDay === targetDay
+      ) {
+        return NextResponse.json(
+          { success: false, message: "Choose two different released schedule days." },
+          { status: 400 }
+        );
+      }
+
+      const scheduleStartDate =
+        db.scheduleProgress.find(
+          (entry) =>
+            entry.farmerId === id &&
+            entry.plotId === plotId &&
+            entry.cropId === plot.cropName &&
+            entry.masterScheduleId === plot.cropName
+        )?.scheduleStartDate || plot.sowingDate;
+      const scheduledDate = dateFromCropDay(scheduleStartDate, targetDay);
+      if (!scheduledDate) {
+        return NextResponse.json(
+          { success: false, message: "The destination schedule day has no valid date." },
+          { status: 400 }
+        );
+      }
+
+      const removedSprays = plot.spraySchedule.filter((entry) => entry.day === targetDay);
+      const removedFertilizers = plot.fertilizerSchedule.filter((entry) => entry.day === targetDay);
+      const copiedSprays: PersonalizedSprayItem[] = plot.spraySchedule
+        .filter((entry) => entry.day === sourceDay)
+        .map((entry) => ({
+          ...entry,
+          id: `psp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          day: targetDay,
+          scheduledDate,
+          isCompleted: false,
+        }));
+      const copiedFertilizers: PersonalizedFertilizerItem[] = plot.fertilizerSchedule
+        .filter((entry) => entry.day === sourceDay)
+        .map((entry) => ({
+          ...entry,
+          id: `pfr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          day: targetDay,
+          scheduledDate,
+          isCompleted: false,
+        }));
+
+      plot.spraySchedule = [
+        ...plot.spraySchedule.filter((entry) => entry.day !== targetDay),
+        ...copiedSprays,
+      ].sort((a, b) =>
+        (getSprayScheduledDate(plot, a) || "").localeCompare(
+          getSprayScheduledDate(plot, b) || ""
+        )
+      );
+      plot.fertilizerSchedule = [
+        ...plot.fertilizerSchedule.filter((entry) => entry.day !== targetDay),
+        ...copiedFertilizers,
+      ].sort((a, b) =>
+        (getFertilizerScheduledDate(plot, a) || "").localeCompare(
+          getFertilizerScheduledDate(plot, b) || ""
+        )
+      );
+
+      for (const entry of removedSprays) {
+        addFarmerNotification(db, {
+          ...notificationContext,
+          kind: "SCHEDULE_ITEM",
+          action: "REMOVED",
+          itemType: "SPRAY",
+          day: targetDay,
+          itemName: entry.medicineName,
+        });
+      }
+      for (const entry of removedFertilizers) {
+        addFarmerNotification(db, {
+          ...notificationContext,
+          kind: "SCHEDULE_ITEM",
+          action: "REMOVED",
+          itemType: "FERTILIZER",
+          day: targetDay,
+          itemName: entry.fertilizerName,
+        });
+      }
+      for (const entry of copiedSprays) {
+        addFarmerNotification(db, {
+          ...notificationContext,
+          kind: "SCHEDULE_ITEM",
+          action: "ADDED",
+          itemType: "SPRAY",
+          day: targetDay,
+          itemName: entry.medicineName,
+        });
+      }
+      for (const entry of copiedFertilizers) {
+        addFarmerNotification(db, {
+          ...notificationContext,
+          kind: "SCHEDULE_ITEM",
+          action: "ADDED",
+          itemType: "FERTILIZER",
+          day: targetDay,
+          itemName: entry.fertilizerName,
+        });
+      }
+
+      const sourceNote =
+        db.scheduleDayNotes.find(
+          (entry) =>
+            entry.farmerId === id && entry.plotId === plotId && entry.day === sourceDay
+        )?.note.trim() || "";
+      const targetNoteIndex = db.scheduleDayNotes.findIndex(
+        (entry) =>
+          entry.farmerId === id && entry.plotId === plotId && entry.day === targetDay
+      );
+      const previousNote =
+        targetNoteIndex === -1 ? "" : db.scheduleDayNotes[targetNoteIndex].note;
+      if (sourceNote) {
+        const copiedNote = {
+          id:
+            targetNoteIndex === -1
+              ? `sdn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+              : db.scheduleDayNotes[targetNoteIndex].id,
+          farmerId: id,
+          plotId,
+          day: targetDay,
+          note: sourceNote,
+          updatedAt: new Date().toISOString(),
+        };
+        if (targetNoteIndex === -1) {
+          db.scheduleDayNotes.push(copiedNote);
+        } else {
+          db.scheduleDayNotes[targetNoteIndex] = copiedNote;
+        }
+      } else if (targetNoteIndex !== -1) {
+        db.scheduleDayNotes.splice(targetNoteIndex, 1);
+      }
+
+      if (previousNote !== sourceNote) {
+        addFarmerNotification(db, {
+          ...notificationContext,
+          kind: "SCHEDULE_NOTE",
+          action: !previousNote ? "ADDED" : !sourceNote ? "REMOVED" : "UPDATED",
+          day: targetDay,
+          note: sourceNote || undefined,
+        });
+      }
+
+      await saveDb(db);
+      return NextResponse.json({
+        success: true,
+        message: "Schedule day copied, replacing the destination day.",
+        plot,
+      });
     }
 
     if (action === "SAVE_DAY_NOTE") {
