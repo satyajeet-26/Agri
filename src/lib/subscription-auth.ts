@@ -57,8 +57,12 @@ export function subscriptionStorageErrorResponse(error: unknown): NextResponse {
   const errorMessage = error instanceof Error ? error.message : "Unknown error";
   const statusMatch = errorMessage.match(/Supabase database request failed \((\d{3})\)\./);
   const status = statusMatch?.[1];
-  const message =
-    status === "404"
+  const missingAppConfiguration =
+    errorMessage.includes("Missing Supabase environment variable") ||
+    errorMessage.includes("Supabase is required in Vercel");
+  const message = missingAppConfiguration
+    ? "This Vercel deployment is missing SUPABASE_URL or its server-side key. Add the variables to the deployment environment and redeploy."
+    : status === "404"
       ? "Subscription tables or functions are missing. Apply all farmer-subscription migrations to the Supabase project configured for this app."
       : status === "401" || status === "403"
         ? "Supabase rejected the subscription storage credentials. Check the server-side Supabase key and table permissions."

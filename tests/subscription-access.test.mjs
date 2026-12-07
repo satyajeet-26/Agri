@@ -36,3 +36,10 @@ test("missing subscription database objects produce a migration-specific error",
   );
   assert.match(response.body.message, /Apply all farmer-subscription migrations/);
 });
+
+test("missing Vercel Supabase configuration produces a deployment-specific error", () => {
+  const response = subscriptionAuth.subscriptionStorageErrorResponse(
+    new Error("Supabase is required in Vercel. Missing Supabase environment variable(s): SUPABASE_URL.")
+  );
+  assert.match(response.body.message, /Add the variables to the deployment environment and redeploy/);
+});
