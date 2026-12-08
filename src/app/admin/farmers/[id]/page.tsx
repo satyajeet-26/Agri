@@ -744,8 +744,8 @@ export default function FarmerDetailsPage() {
       showNotification(
         "success",
         tr(
-          `Day ${sourceDay} copied to Day ${targetDay}, replacing its schedule and note.`,
-          `दिवस ${sourceDay} दिवस ${targetDay} वर कॉपी केला; तेथील वेळापत्रक आणि सूचना बदलल्या.`
+          `Day ${sourceDay} moved to Day ${targetDay}, replacing its schedule and note.`,
+          `दिवस ${sourceDay} दिवस ${targetDay} वर हलवला; तेथील वेळापत्रक आणि सूचना बदलल्या.`
         )
       );
     } finally {

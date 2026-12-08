@@ -277,6 +277,8 @@ export async function PUT(
 
       const removedSprays = plot.spraySchedule.filter((entry) => entry.day === targetDay);
       const removedFertilizers = plot.fertilizerSchedule.filter((entry) => entry.day === targetDay);
+      const movedSprays = plot.spraySchedule.filter((entry) => entry.day === sourceDay);
+      const movedFertilizers = plot.fertilizerSchedule.filter((entry) => entry.day === sourceDay);
       const copiedSprays: PersonalizedSprayItem[] = plot.spraySchedule
         .filter((entry) => entry.day === sourceDay)
         .map((entry) => ({
@@ -297,7 +299,9 @@ export async function PUT(
         }));
 
       plot.spraySchedule = [
-        ...plot.spraySchedule.filter((entry) => entry.day !== targetDay),
+        ...plot.spraySchedule.filter(
+          (entry) => entry.day !== targetDay && entry.day !== sourceDay
+        ),
         ...copiedSprays,
       ].sort((a, b) =>
         (getSprayScheduledDate(plot, a) || "").localeCompare(
@@ -305,7 +309,9 @@ export async function PUT(
         )
       );
       plot.fertilizerSchedule = [
-        ...plot.fertilizerSchedule.filter((entry) => entry.day !== targetDay),
+        ...plot.fertilizerSchedule.filter(
+          (entry) => entry.day !== targetDay && entry.day !== sourceDay
+        ),
         ...copiedFertilizers,
       ].sort((a, b) =>
         (getFertilizerScheduledDate(plot, a) || "").localeCompare(
@@ -330,6 +336,26 @@ export async function PUT(
           action: "REMOVED",
           itemType: "FERTILIZER",
           day: targetDay,
+          itemName: entry.fertilizerName,
+        });
+      }
+      for (const entry of movedSprays) {
+        addFarmerNotification(db, {
+          ...notificationContext,
+          kind: "SCHEDULE_ITEM",
+          action: "REMOVED",
+          itemType: "SPRAY",
+          day: sourceDay,
+          itemName: entry.medicineName,
+        });
+      }
+      for (const entry of movedFertilizers) {
+        addFarmerNotification(db, {
+          ...notificationContext,
+          kind: "SCHEDULE_ITEM",
+          action: "REMOVED",
+          itemType: "FERTILIZER",
+          day: sourceDay,
           itemName: entry.fertilizerName,
         });
       }
@@ -386,6 +412,14 @@ export async function PUT(
         db.scheduleDayNotes.splice(targetNoteIndex, 1);
       }
 
+      const remainingSourceNoteIndex = db.scheduleDayNotes.findIndex(
+        (entry) =>
+          entry.farmerId === id && entry.plotId === plotId && entry.day === sourceDay
+      );
+      if (remainingSourceNoteIndex !== -1) {
+        db.scheduleDayNotes.splice(remainingSourceNoteIndex, 1);
+      }
+
       if (previousNote !== sourceNote) {
         addFarmerNotification(db, {
           ...notificationContext,
@@ -395,11 +429,19 @@ export async function PUT(
           note: sourceNote || undefined,
         });
       }
+      if (sourceNote) {
+        addFarmerNotification(db, {
+          ...notificationContext,
+          kind: "SCHEDULE_NOTE",
+          action: "REMOVED",
+          day: sourceDay,
+        });
+      }
 
       await saveDb(db);
       return NextResponse.json({
         success: true,
-        message: "Schedule day copied, replacing the destination day.",
+        message: "Schedule day moved, replacing the destination day.",
         plot,
       });
     }

@@ -168,7 +168,7 @@ async function copyDays(sourceDay, targetDay) {
   );
 }
 
-test("copy day replaces destination items and note, resets completion, and shifts dates", async () => {
+test("moving a day replaces the destination and clears the source schedule and note", async () => {
   db = makeDb();
   saveCount = 0;
 
@@ -188,12 +188,15 @@ test("copy day replaces destination items and note, resets completion, and shift
   assert.notEqual(copiedFertilizer.id, "fertilizer-source");
   assert.equal(copiedFertilizer.scheduledDate, "2026-01-02");
   assert.equal(copiedFertilizer.isCompleted, false);
+  assert.equal(plot.spraySchedule.some((item) => item.day === 1), false);
+  assert.equal(plot.fertilizerSchedule.some((item) => item.day === 1), false);
   assert.equal(plot.spraySchedule.some((item) => item.id === "spray-other"), true);
   assert.equal(plot.spraySchedule.some((item) => item.id === "spray-target"), false);
   assert.equal(plot.fertilizerSchedule.some((item) => item.id === "fertilizer-target"), false);
+  assert.equal(db.scheduleDayNotes.some((note) => note.day === 1), false);
   assert.equal(db.scheduleDayNotes.find((note) => note.day === 2).note, "Source admin note");
   assert.equal(db.scheduleDayNotes.find((note) => note.day === 3).note, "Unchanged note");
-  assert.equal(db.farmerNotifications.length, 5);
+  assert.equal(db.farmerNotifications.length, 8);
   assert.equal(saveCount, 1);
 });
 

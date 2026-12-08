@@ -119,8 +119,8 @@ export function PlotScheduleTimeline({
     if (
       !window.confirm(
         language === "mr"
-          ? `दिवस ${targetDay} वरील फवारणी, खत आणि सूचना काढून दिवस ${copiedDay} मधील माहितीने बदलायची का? कॉपी केलेल्या नोंदी अपूर्ण म्हणून चिन्हांकित होतील.`
-          : `Replace Day ${targetDay}'s sprays, fertilizers, and admin note with the contents of Day ${copiedDay}? Copied items will be marked pending.`
+          ? `दिवस ${targetDay} वरील फवारणी, खत आणि सूचना दिवस ${copiedDay} मधील माहितीने बदलून दिवस ${copiedDay} रिकामा करायचा का? हलवलेल्या नोंदी अपूर्ण म्हणून चिन्हांकित होतील.`
+          : `Move Day ${copiedDay}'s schedule and admin note to Day ${targetDay}? Day ${targetDay} will be replaced, and Day ${copiedDay} will be cleared. Moved items will be marked pending.`
       )
     ) {
       return;
@@ -132,9 +132,11 @@ export function PlotScheduleTimeline({
       await onPasteDay(copiedDay, targetDay);
       setNoteDrafts((current) => {
         const next = { ...current };
+        delete next[copiedDay];
         delete next[targetDay];
         return next;
       });
+      setCopiedDay(null);
     } catch (error: unknown) {
       setPasteError(
         error instanceof Error
@@ -554,8 +556,8 @@ export function PlotScheduleTimeline({
                           {copiedDay === entry.day && (
                             <span role="status" className="self-center text-xs font-semibold text-sky-800">
                               {language === "mr"
-                                ? "कॉपी केले. आता दुसरा दिवस निवडून पेस्ट करा."
-                                : "Copied. Choose another day and paste."}
+                                ? "कॉपी केले. दुसऱ्या दिवशी पेस्ट केल्यावर हा दिवस रिकामा होईल."
+                                : "Copied. Pasting to another day will clear this day."}
                             </span>
                           )}
                           {copiedDay !== null && copiedDay !== entry.day && onPasteDay && (
@@ -567,10 +569,10 @@ export function PlotScheduleTimeline({
                             >
                               <ClipboardPaste className="h-3.5 w-3.5" />
                               {pastingDay === entry.day
-                                ? language === "mr" ? "कॉपी करत आहे..." : "Pasting..."
+                                ? language === "mr" ? "हलवत आहे..." : "Moving..."
                                 : language === "mr"
-                                  ? `दिवस ${copiedDay} येथून पेस्ट करा (बदला)`
-                                  : `Paste Day ${copiedDay} here (replace)`}
+                                  ? `दिवस ${copiedDay} हलवा (बदला)`
+                                  : `Move Day ${copiedDay} here (replace)`}
                             </button>
                           )}
                           {pasteError && (
