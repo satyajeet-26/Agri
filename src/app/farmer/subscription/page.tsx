@@ -53,6 +53,7 @@ interface RazorpayOptions {
   name: string;
   description: string;
   order_id: string;
+  webview_intent?: boolean;
   prefill: { name: string; contact: string };
   theme: { color: string };
   handler: (result: RazorpayCheckoutResult) => void;
@@ -160,6 +161,7 @@ export default function FarmerSubscriptionPage() {
         name: "Bharathi Krushi Seva Kendra",
         description: `${status?.plan.durationYears || 1}-year farmer subscription`,
         order_id: result.orderId,
+        webview_intent: true,
         prefill: {
           name: result.farmerName || "",
           contact: result.farmerMobile || "",
