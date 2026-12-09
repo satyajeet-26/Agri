@@ -263,8 +263,9 @@ Before enabling subscriptions:
 
 1. Review and apply `supabase/migrations/20261205_farmer_subscriptions.sql` and
    `supabase/migrations/20261207_free_subscription_duration.sql` and
-   `supabase/migrations/20261207190446_revoke_free_access.sql` manually to the
-   intended Supabase project. The app does not apply migrations. These
+   `supabase/migrations/20261207190446_revoke_free_access.sql` and
+   `supabase/migrations/20261209_admin_subscription_cancellation.sql` manually
+   to the intended Supabase project. The app does not apply migrations. These
    migrations add private service-role-only tables and functions; they do not
    modify or delete existing farmer data.
 2. Subscription storage uses `SUPABASE_URL` and its server-side key by default.
@@ -302,11 +303,13 @@ Before enabling subscriptions:
 
 Administrators can search/filter farmer access, review payment and manual-grant
 audit history, export a CSV, change the annual plan price, and grant/extend a
-subscription with a required audit reason from **Farmer Subscriptions**.
-Administrator-granted access can be stopped from a farmer's **Free access**
-dialog; any earlier paid access period is preserved. Price changes affect new
-orders only; existing orders retain their recorded amount.
-`npm test` runs the focused session, access, and signature tests. The
+subscription with a required audit reason from **Farmer Subscriptions**. They
+can also cancel any active subscription immediately from the farmer list.
+Cancellation requires an audit reason, ends access immediately, and does not
+issue a refund or delete payment/farmer records. The separate **Free access**
+revocation action preserves any earlier paid access period. Price changes
+affect new orders only; existing orders retain their recorded amount.
+`npm test` runs the focused session, access, cancellation, and signature tests. The
 database-level renewal/idempotency checks are in
 `supabase/tests/farmer_subscriptions.sql`; run them only against an isolated
 test database after applying the migration there. The script uses a transaction

@@ -87,6 +87,9 @@ export default function AdminSubscriptionsPage() {
   const [targetFarmer, setTargetFarmer] = useState<FarmerRow | null>(null);
   const [reason, setReason] = useState("");
   const [granting, setGranting] = useState(false);
+  const [cancelTargetFarmer, setCancelTargetFarmer] = useState<FarmerRow | null>(null);
+  const [cancellationReason, setCancellationReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
   const [notice, setNotice] = useState("");
 
   const loadData = useCallback(async () => {
@@ -181,6 +184,38 @@ export default function AdminSubscriptionsPage() {
       setError(grantError instanceof Error ? grantError.message : "Could not grant the subscription.");
     } finally {
       setGranting(false);
+    }
+  };
+
+  const cancelSubscription = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!cancelTargetFarmer) return;
+    setCancelling(true);
+    setNotice("");
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/admin/subscriptions/${encodeURIComponent(cancelTargetFarmer.id)}/cancel`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: cancellationReason }),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not cancel the subscription.");
+      }
+      setNotice(
+        `Subscription cancelled for ${cancelTargetFarmer.name}. Access ended immediately; payment history was retained and no refund was issued.`
+      );
+      setCancelTargetFarmer(null);
+      setCancellationReason("");
+      await loadData();
+    } catch (cancelError: unknown) {
+      setError(cancelError instanceof Error ? cancelError.message : "Could not cancel the subscription.");
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -332,13 +367,24 @@ export default function AdminSubscriptionsPage() {
                         {farmer.status === "active" || farmer.status === "expiring" ? `${farmer.daysRemaining} days` : "—"}
                       </td>
                       <td className="px-5 py-3">
-                        <button
-                          type="button"
-                          onClick={() => setTargetFarmer(farmer)}
-                          className="rounded-lg border border-emerald-700 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
-                        >
-                          Grant / extend
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                          {(farmer.status === "active" || farmer.status === "expiring") && (
+                            <button
+                              type="button"
+                              onClick={() => setCancelTargetFarmer(farmer)}
+                              className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50"
+                            >
+                              Cancel subscription
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setTargetFarmer(farmer)}
+                            className="rounded-lg border border-emerald-700 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
+                          >
+                            Grant / extend
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -446,6 +492,48 @@ export default function AdminSubscriptionsPage() {
               </button>
               <button type="submit" disabled={granting || reason.trim().length < 10} className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
                 {granting ? "Saving…" : "Confirm grant"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {cancelTargetFarmer && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4">
+          <form onSubmit={cancelSubscription} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 className="text-lg font-bold text-slate-950">Cancel subscription immediately?</h2>
+            <p className="mt-1 text-sm text-slate-600">{cancelTargetFarmer.name} · {cancelTargetFarmer.mobile}</p>
+            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              Farmer access will end immediately. Payment history is retained; this action does not issue a refund.
+            </p>
+            <label className="mt-4 block text-sm font-semibold text-slate-700">
+              Required audit reason
+              <textarea
+                value={cancellationReason}
+                onChange={(event) => setCancellationReason(event.target.value)}
+                minLength={10}
+                maxLength={500}
+                rows={4}
+                required
+                className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"
+                placeholder="Explain why this subscription is being cancelled"
+              />
+            </label>
+            <p className="mt-1 text-xs text-slate-500">At least 10 characters. This action is recorded in the audit history.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setCancelTargetFarmer(null); setCancellationReason(""); }}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"
+              >
+                Keep subscription
+              </button>
+              <button
+                type="submit"
+                disabled={cancelling || cancellationReason.trim().length < 10}
+                className="rounded-lg bg-red-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+              >
+                {cancelling ? "Cancelling…" : "Confirm cancellation"}
               </button>
             </div>
           </form>

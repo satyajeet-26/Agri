@@ -421,6 +421,21 @@ export async function revokeFarmerSubscription(input: {
   });
 }
 
+export async function cancelFarmerSubscription(input: {
+  farmerId: string;
+  adminEmail: string;
+  reason: string;
+}): Promise<{
+  cancelled: boolean;
+  expiryDate?: string;
+}> {
+  return rpc("cancel_farmer_subscription", {
+    p_farmer_id: input.farmerId,
+    p_admin_email: input.adminEmail,
+    p_reason: input.reason,
+  });
+}
+
 export async function claimSubscriptionNotifications(
   limit: number
 ): Promise<SubscriptionNotification[]> {

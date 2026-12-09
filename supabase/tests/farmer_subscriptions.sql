@@ -7,24 +7,27 @@ do $$
 declare
   v_farmer_id text := 'subscription-test-' || gen_random_uuid()::text;
   v_grant_farmer_id text := 'subscription-grant-test-' || gen_random_uuid()::text;
+  v_cancel_farmer_id text := 'subscription-cancel-test-' || gen_random_uuid()::text;
   v_order_first text := 'order-test-' || gen_random_uuid()::text;
   v_order_renewal text := 'order-test-' || gen_random_uuid()::text;
   v_order_expired text := 'order-test-' || gen_random_uuid()::text;
   v_order_retry text := 'order-test-' || gen_random_uuid()::text;
   v_order_webhook text := 'order-test-' || gen_random_uuid()::text;
+  v_order_cancel text := 'order-test-' || gen_random_uuid()::text;
   v_payment_first text := 'pay-test-' || gen_random_uuid()::text;
   v_payment_renewal text := 'pay-test-' || gen_random_uuid()::text;
   v_payment_expired text := 'pay-test-' || gen_random_uuid()::text;
   v_payment_failed text := 'pay-test-' || gen_random_uuid()::text;
   v_payment_retry text := 'pay-test-' || gen_random_uuid()::text;
   v_payment_webhook text := 'pay-test-' || gen_random_uuid()::text;
+  v_payment_cancel text := 'pay-test-' || gen_random_uuid()::text;
   v_result jsonb;
   v_subscription public.farmer_subscriptions%rowtype;
   v_prior_expiry timestamptz;
   v_retry_attempt_count integer;
 begin
   insert into public.subscription_farmer_refs (farmer_id)
-  values (v_farmer_id), (v_grant_farmer_id);
+  values (v_farmer_id), (v_grant_farmer_id), (v_cancel_farmer_id);
 
   v_result := public.grant_farmer_subscription(
     v_grant_farmer_id,
@@ -84,6 +87,42 @@ begin
      or v_subscription.status <> 'expired'
      or v_subscription.expiry_date <> '2024-02-01 12:00:00+00' then
     raise exception 'Revoking the original free grant did not stop access.';
+  end if;
+
+  insert into public.subscription_payments (
+    farmer_id, razorpay_order_id, amount, currency, payment_status
+  )
+  values (v_cancel_farmer_id, v_order_cancel, 500.00, 'INR', 'pending');
+  perform public.activate_subscription_payment(
+    v_order_cancel,
+    v_payment_cancel,
+    500.00,
+    'INR',
+    '2024-01-15 12:00:00+00'
+  );
+  v_result := public.cancel_farmer_subscription(
+    v_cancel_farmer_id,
+    'admin@example.test',
+    'Test early paid subscription cancellation',
+    '2024-06-15 12:00:00+00'
+  );
+  select * into v_subscription
+    from public.farmer_subscriptions
+   where farmer_id = v_cancel_farmer_id;
+  if not (v_result->>'cancelled')::boolean
+     or v_subscription.status <> 'expired'
+     or v_subscription.expiry_date <> '2024-06-15 12:00:00+00'
+     or (select payment_status
+           from public.subscription_payments
+          where razorpay_order_id = v_order_cancel) <> 'captured'
+     or not exists (
+       select 1
+         from public.subscription_admin_audit
+        where farmer_id = v_cancel_farmer_id
+          and action = 'REVOKE'
+          and reason = 'Test early paid subscription cancellation'
+     ) then
+    raise exception 'Paid subscription cancellation did not stop access and preserve payment audit data.';
   end if;
 
   insert into public.subscription_payments (
