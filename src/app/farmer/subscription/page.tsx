@@ -94,7 +94,8 @@ export default function FarmerSubscriptionPage() {
   const [now, setNow] = useState(() => Date.now());
   const subscriptionExpiryDate = status?.subscription?.expiryDate;
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (): Promise<boolean | null> => {
+    let subscriptionActive: boolean | null = null;
     setLoading(true);
     setError("");
     try {
@@ -108,18 +109,22 @@ export default function FarmerSubscriptionPage() {
       ]);
       if (statusResponse.status === 401 || historyResponse.status === 401) {
         router.replace("/login");
-        return;
+        return null;
       }
       if (!statusResponse.ok || !statusResult.success) {
         throw new Error(statusResult.message || "Could not load subscription status.");
       }
+      const subscriptionStatus = statusResult as SubscriptionStatus;
+      subscriptionActive = subscriptionStatus.active;
+      setStatus(subscriptionStatus);
       if (!historyResponse.ok || !historyResult.success) {
         throw new Error(historyResult.message || "Could not load payment history.");
       }
-      setStatus(statusResult as SubscriptionStatus);
       setPayments(historyResult.payments as PaymentHistoryItem[]);
+      return subscriptionActive;
     } catch (loadError: unknown) {
       setError(loadError instanceof Error ? loadError.message : "Subscription service is unavailable.");
+      return subscriptionActive;
     } finally {
       setLoading(false);
     }
@@ -186,15 +191,27 @@ export default function FarmerSubscriptionPage() {
             if (!verifyResponse.ok || !verifyResult.success) {
               throw new Error(verifyResult.message || "Payment could not be verified yet.");
             }
-            setNotice(bilingual(lang, "Payment verified. Your subscription is active.", "पेमेंटची पडताळणी झाली. तुमचे सदस्यत्व सुरू झाले आहे."));
-            await loadData();
+            const subscriptionActive = await loadData();
+            if (subscriptionActive) {
+              router.replace("/farmer");
+            } else if (subscriptionActive === false) {
+              setNotice(bilingual(
+                lang,
+                "Payment was verified, but your subscription is not active yet. Please refresh shortly or contact support.",
+                "पेमेंटची पडताळणी झाली आहे, पण सदस्यत्व अद्याप सुरू झालेले नाही. कृपया थोड्या वेळाने पुन्हा तपासा किंवा सहाय्याशी संपर्क साधा."
+              ));
+            }
           } catch (verificationError: unknown) {
-            setError(
+            const message =
               verificationError instanceof Error
                 ? verificationError.message
-                : "Payment received, but verification is still pending. Please refresh shortly."
-            );
-            await loadData();
+                : "Payment received, but verification is still pending. Please refresh shortly.";
+            const subscriptionActive = await loadData();
+            if (subscriptionActive) {
+              router.replace("/farmer");
+            } else {
+              setError(message);
+            }
           } finally {
             setBusy(false);
           }
