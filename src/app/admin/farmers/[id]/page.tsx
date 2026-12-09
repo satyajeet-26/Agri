@@ -1422,13 +1422,13 @@ export default function FarmerDetailsPage() {
             {tr("New Password", "नवीन पासवर्ड")}
             <input
               type="password"
-              minLength={8}
+              minLength={4}
               value={credentialsForm.password}
               onChange={(event) =>
                 setCredentialsForm((current) => ({ ...current, password: event.target.value }))
               }
               autoComplete="new-password"
-              placeholder={tr("Leave blank to keep current", "सध्याचा पासवर्ड ठेवण्यासाठी रिकामे सोडा")}
+              placeholder={tr("Leave blank to keep current (minimum 4 characters)", "सध्याचा पासवर्ड ठेवण्यासाठी रिकामे सोडा (किमान ४ अक्षरे)")}
               className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
             />
           </label>

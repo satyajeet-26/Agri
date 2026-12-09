@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/subscription-crypto.test.mjs tests/subscription-auth.test.mjs tests/subscription-access.test.mjs tests/subscription-store.test.mjs tests/subscription-grant-route.test.mjs tests/subscription-revoke-route.test.mjs tests/subscription-cancel-route.test.mjs tests/subscription-access-list-route.test.mjs tests/plot-schedule-copy-route.test.mjs"
+    "test": "node --test tests/subscription-crypto.test.mjs tests/subscription-auth.test.mjs tests/subscription-access.test.mjs tests/subscription-store.test.mjs tests/subscription-grant-route.test.mjs tests/subscription-revoke-route.test.mjs tests/subscription-cancel-route.test.mjs tests/subscription-access-list-route.test.mjs tests/plot-schedule-copy-route.test.mjs tests/farmer-password-min-length.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

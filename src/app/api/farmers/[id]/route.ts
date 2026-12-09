@@ -235,10 +235,10 @@ export async function PUT(
     if (
       typeof body.password === "string" &&
       body.password.length > 0 &&
-      body.password.length < 8
+      body.password.length < 4
     ) {
       return NextResponse.json(
-        { success: false, message: "Farmer password must be at least 8 characters." },
+        { success: false, message: "Farmer password must be at least 4 characters." },
         { status: 400 }
       );
     }
