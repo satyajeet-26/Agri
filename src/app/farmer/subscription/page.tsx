@@ -91,6 +91,8 @@ export default function FarmerSubscriptionPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [checkoutLoaded, setCheckoutLoaded] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const subscriptionExpiryDate = status?.subscription?.expiryDate;
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -138,6 +140,12 @@ export default function FarmerSubscriptionPage() {
     const timer = window.setTimeout(() => void loadData(), 0);
     return () => window.clearTimeout(timer);
   }, [loadData]);
+
+  useEffect(() => {
+    if (!subscriptionExpiryDate) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [subscriptionExpiryDate]);
 
   const startCheckout = async () => {
     if (!checkoutLoaded || !window.Razorpay) {
@@ -206,6 +214,17 @@ export default function FarmerSubscriptionPage() {
   };
 
   const price = status?.plan.amount;
+  const expiryTime = subscriptionExpiryDate
+    ? Date.parse(subscriptionExpiryDate)
+    : Number.NaN;
+  const subscriptionIsActive = Boolean(
+    status?.subscription?.status === "active" &&
+      Number.isFinite(expiryTime) &&
+      expiryTime > now
+  );
+  const daysRemaining = subscriptionIsActive
+    ? Math.ceil((expiryTime - now) / (24 * 60 * 60 * 1000))
+    : 0;
   const supportNumber = status?.support.whatsapp || status?.support.mobile || "";
   const supportDigits = supportNumber.replace(/\D/g, "");
   const whatsappNumber =
@@ -227,7 +246,7 @@ export default function FarmerSubscriptionPage() {
       <main className="min-h-screen bg-slate-50 px-4 py-6 sm:py-10">
         <div className="mx-auto max-w-3xl space-y-5">
           <div className="flex items-center justify-between">
-            {status?.active ? (
+            {subscriptionIsActive ? (
               <Link href="/farmer" className="text-sm font-semibold text-emerald-800">
                 ← {bilingual(lang, "Back to farmer portal", "शेतकरी पोर्टलवर परत जा")}
               </Link>
@@ -286,10 +305,12 @@ export default function FarmerSubscriptionPage() {
               </h2>
               {status.subscription ? (
                 <div className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-slate-500">{bilingual(lang, "Status", "स्थिती")}</p>
-                    <p className={`mt-1 font-bold ${status.active ? "text-emerald-700" : "text-amber-700"}`}>
-                      {status.active
+                  <div className={`rounded-xl p-3 ${subscriptionIsActive ? "bg-emerald-50" : "bg-amber-50"}`}>
+                    <p className={subscriptionIsActive ? "text-emerald-700" : "text-amber-700"}>
+                      {bilingual(lang, "Status", "स्थिती")}
+                    </p>
+                    <p className={`mt-1 font-bold ${subscriptionIsActive ? "text-emerald-800" : "text-amber-800"}`}>
+                      {subscriptionIsActive
                         ? bilingual(lang, "Active", "सक्रिय")
                         : bilingual(lang, "Expired", "कालबाह्य")}
                     </p>
@@ -300,7 +321,9 @@ export default function FarmerSubscriptionPage() {
                   </div>
                   <div className="rounded-xl bg-slate-50 p-3">
                     <p className="text-slate-500">{bilingual(lang, "Days remaining", "उर्वरित दिवस")}</p>
-                    <p className="mt-1 font-bold text-slate-900">{status.active ? status.daysRemaining : 0}</p>
+                    <p className={`mt-1 font-bold ${subscriptionIsActive ? "text-emerald-800" : "text-slate-900"}`}>
+                      {daysRemaining}
+                    </p>
                   </div>
                 </div>
               ) : (
