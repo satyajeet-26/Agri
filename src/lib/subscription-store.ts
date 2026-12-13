@@ -244,6 +244,19 @@ export async function createSubscriptionPaymentOrder(input: {
   });
 }
 
+export async function listPendingSubscriptionPayments(
+  farmerId: string
+): Promise<SubscriptionPayment[]> {
+  const query = new URLSearchParams({
+    select: "id,farmer_id,subscription_id,razorpay_order_id,razorpay_payment_id,amount,currency,payment_status,failure_reason,captured_at,activated_at,created_at,updated_at",
+    farmer_id: `eq.${farmerId}`,
+    payment_status: "in.(pending,authorized)",
+    order: "created_at.desc",
+    limit: "10",
+  });
+  return readRows<SubscriptionPayment>(`subscription_payments?${query}`);
+}
+
 export async function getSubscriptionPaymentByOrder(
   orderId: string,
   farmerId?: string

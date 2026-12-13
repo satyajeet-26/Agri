@@ -26,6 +26,10 @@ export interface RazorpayPayment {
   created_at?: number;
 }
 
+interface RazorpayOrderPayments {
+  items: RazorpayPayment[];
+}
+
 function getCredentials() {
   const keyId = process.env.RAZORPAY_KEY_ID?.trim();
   const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
@@ -95,6 +99,15 @@ export async function getRazorpayPayment(paymentId: string): Promise<RazorpayPay
   return razorpayRequest<RazorpayPayment>(`payments/${encodeURIComponent(paymentId)}`, {
     method: "GET",
   });
+}
+
+export async function getRazorpayOrderPayments(
+  orderId: string
+): Promise<RazorpayOrderPayments> {
+  return razorpayRequest<RazorpayOrderPayments>(
+    `orders/${encodeURIComponent(orderId)}/payments`,
+    { method: "GET" }
+  );
 }
 
 export function verifyRazorpayPaymentSignature(

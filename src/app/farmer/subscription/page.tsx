@@ -35,6 +35,11 @@ interface PaymentHistoryItem {
   }>;
 }
 
+interface SubscriptionLoadResult {
+  active: boolean | null;
+  hasPendingPayments: boolean;
+}
+
 interface RazorpayCheckoutResult {
   razorpay_order_id: string;
   razorpay_payment_id: string;
@@ -88,13 +93,14 @@ export default function FarmerSubscriptionPage() {
   const [payments, setPayments] = useState<PaymentHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [reconcilingPayment, setReconcilingPayment] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [checkoutLoaded, setCheckoutLoaded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const subscriptionExpiryDate = status?.subscription?.expiryDate;
 
-  const loadData = useCallback(async (): Promise<boolean | null> => {
+  const loadData = useCallback(async (): Promise<SubscriptionLoadResult | null> => {
     let subscriptionActive: boolean | null = null;
     setLoading(true);
     setError("");
@@ -120,15 +126,63 @@ export default function FarmerSubscriptionPage() {
       if (!historyResponse.ok || !historyResult.success) {
         throw new Error(historyResult.message || "Could not load payment history.");
       }
-      setPayments(historyResult.payments as PaymentHistoryItem[]);
-      return subscriptionActive;
+      const paymentHistory = historyResult.payments as PaymentHistoryItem[];
+      setPayments(paymentHistory);
+      return {
+        active: subscriptionActive,
+        hasPendingPayments: paymentHistory.some(
+          (payment) =>
+            payment.status === "pending" || payment.status === "authorized"
+        ),
+      };
     } catch (loadError: unknown) {
       setError(loadError instanceof Error ? loadError.message : "Subscription service is unavailable.");
-      return subscriptionActive;
+      return { active: subscriptionActive, hasPendingPayments: false };
     } finally {
       setLoading(false);
     }
   }, [router]);
+
+  const recheckCapturedPayment = useCallback(async (showNotice: boolean) => {
+    setReconcilingPayment(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/subscription/reconcile", {
+        method: "POST",
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not check the payment status.");
+      }
+
+      const latestStatus = await loadData();
+      if (result.active || latestStatus?.active) {
+        router.replace("/farmer");
+        return;
+      }
+      if (showNotice) {
+        setNotice(bilingual(
+          lang,
+          "We could not confirm a captured payment yet. Please check again shortly or contact support. Do not pay again while this payment is being checked.",
+          "कॅप्चर झालेले पेमेंट अद्याप निश्चित करता आले नाही. कृपया थोड्या वेळाने पुन्हा तपासा किंवा सहाय्याशी संपर्क करा. हे पेमेंट तपासले जात असताना पुन्हा पेमेंट करू नका."
+        ));
+      }
+    } catch (reconcileError: unknown) {
+      setError(
+        reconcileError instanceof Error
+          ? reconcileError.message
+          : "Could not check the payment status."
+      );
+    } finally {
+      setReconcilingPayment(false);
+    }
+  }, [lang, loadData, router]);
 
   const logout = async () => {
     try {
@@ -142,9 +196,16 @@ export default function FarmerSubscriptionPage() {
   };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadData(), 0);
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const loaded = await loadData();
+        if (loaded?.active === false && loaded.hasPendingPayments) {
+          await recheckCapturedPayment(false);
+        }
+      })();
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadData]);
+  }, [loadData, recheckCapturedPayment]);
 
   useEffect(() => {
     if (!subscriptionExpiryDate) return;
@@ -191,24 +252,22 @@ export default function FarmerSubscriptionPage() {
             if (!verifyResponse.ok || !verifyResult.success) {
               throw new Error(verifyResult.message || "Payment could not be verified yet.");
             }
-            const subscriptionActive = await loadData();
-            if (subscriptionActive) {
+            const latestStatus = await loadData();
+            if (latestStatus?.active) {
               router.replace("/farmer");
-            } else if (subscriptionActive === false) {
-              setNotice(bilingual(
-                lang,
-                "Payment was verified, but your subscription is not active yet. Please refresh shortly or contact support.",
-                "पेमेंटची पडताळणी झाली आहे, पण सदस्यत्व अद्याप सुरू झालेले नाही. कृपया थोड्या वेळाने पुन्हा तपासा किंवा सहाय्याशी संपर्क साधा."
-              ));
+            } else if (latestStatus?.active === false) {
+              await recheckCapturedPayment(true);
             }
           } catch (verificationError: unknown) {
             const message =
               verificationError instanceof Error
                 ? verificationError.message
                 : "Payment received, but verification is still pending. Please refresh shortly.";
-            const subscriptionActive = await loadData();
-            if (subscriptionActive) {
+            const latestStatus = await loadData();
+            if (latestStatus?.active) {
               router.replace("/farmer");
+            } else if (latestStatus?.hasPendingPayments) {
+              await recheckCapturedPayment(true);
             } else {
               setError(message);
             }
@@ -353,6 +412,31 @@ export default function FarmerSubscriptionPage() {
             <h2 className="text-lg font-bold text-slate-900">
               {bilingual(lang, "Payment history", "पेमेंट इतिहास")}
             </h2>
+            {!subscriptionIsActive &&
+              payments.some(
+                (payment) =>
+                  payment.status === "pending" || payment.status === "authorized"
+              ) && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-xs text-amber-950">
+                    {bilingual(
+                      lang,
+                      "If Razorpay captured your payment but access has not updated, check it again here. Do not pay a second time.",
+                      "Razorpay ने पेमेंट कॅप्चर केले असेल पण प्रवेश सुरू झाला नसेल, तर येथे पुन्हा तपासा. दुसऱ्यांदा पेमेंट करू नका."
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void recheckCapturedPayment(true)}
+                    disabled={reconcilingPayment || busy}
+                    className="shrink-0 rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-amber-950 disabled:opacity-60"
+                  >
+                    {reconcilingPayment
+                      ? bilingual(lang, "Checking…", "तपासत आहे…")
+                      : bilingual(lang, "Check payment", "पेमेंट तपासा")}
+                  </button>
+                </div>
+              )}
             {payments.length === 0 ? (
               <p className="mt-3 text-sm text-slate-500">{bilingual(lang, "No payments yet.", "अद्याप पेमेंट नाही.")}</p>
             ) : (
