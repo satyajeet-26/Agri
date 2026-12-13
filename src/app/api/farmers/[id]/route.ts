@@ -8,7 +8,11 @@ import {
   updateScheduleProgressStatuses,
 } from "@/lib/schedule-progress";
 import { isFarmerRequest } from "@/lib/farmer-auth";
-import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
+import {
+  isSubscriptionActive,
+  subscriptionStorageErrorResponse,
+} from "@/lib/subscription-auth";
+import { getFarmerSubscription } from "@/lib/subscription-store";
 import { getDateInIndia } from "@/lib/schedule-date";
 import { hashPassword } from "@/lib/password";
 import {
@@ -51,9 +55,13 @@ export async function GET(
         { status: 401 }
       );
     }
+    let hasActiveSubscription = isAdmin;
     if (!isAdmin) {
-      const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
-      if (subscriptionResponse) return subscriptionResponse;
+      try {
+        hasActiveSubscription = isSubscriptionActive(await getFarmerSubscription(id));
+      } catch (error: unknown) {
+        return subscriptionStorageErrorResponse(error);
+      }
     }
 
     const farmer = db.farmers.find((f) => f.id === id);
@@ -80,6 +88,9 @@ export async function GET(
       }
     }
 
+    const scheduleFarmer = toPublicFarmer(
+      farmerScheduleView(farmer, db.scheduleProgress)
+    );
     const publicFarmer = isAdmin
       ? {
           ...toPublicFarmer(farmer),
@@ -88,13 +99,16 @@ export async function GET(
           profilePhotoDataUrl: farmer.profilePhotoDataUrl,
         }
       : {
-          ...toPublicFarmer(farmerScheduleView(farmer, db.scheduleProgress)),
+          ...scheduleFarmer,
+          plots: hasActiveSubscription ? scheduleFarmer.plots : [],
           profilePhotoDataUrl: farmer.profilePhotoDataUrl,
         };
-    const scheduleProgress = db.scheduleProgress.filter((entry) => entry.farmerId === id);
+    const scheduleProgress = hasActiveSubscription
+      ? db.scheduleProgress.filter((entry) => entry.farmerId === id)
+      : [];
     const currentDate = getDateInIndia();
     const plotCurrentDays = Object.fromEntries(
-      farmer.plots.map((plot) => {
+      (hasActiveSubscription ? farmer.plots : []).map((plot) => {
         const progress = scheduleProgress.find(
           (entry) => entry.plotId === plot.id && entry.cropId === plot.cropName
         );
@@ -104,7 +118,7 @@ export async function GET(
         ];
       })
     );
-    const todayScheduleNotes = db.scheduleDayNotes.flatMap((entry) => {
+    const todayScheduleNotes = hasActiveSubscription ? db.scheduleDayNotes.flatMap((entry) => {
       const plot = farmer.plots.find((candidate) => candidate.id === entry.plotId);
       const progress = scheduleProgress.find(
         (candidate) =>
@@ -128,16 +142,17 @@ export async function GET(
         day: entry.day,
         note: entry.note,
       }];
-    });
+    }) : [];
 
     return NextResponse.json({
       success: true,
       farmer: publicFarmer,
+      subscriptionActive: hasActiveSubscription,
       aadhaarDecryptionError,
       scheduleProgress,
       plotCurrentDays,
       todayScheduleNotes,
-      farmerNotifications: db.farmerNotifications
+      farmerNotifications: hasActiveSubscription ? db.farmerNotifications
         .filter(
           (notification) =>
             notification.farmerId === id &&
@@ -147,7 +162,7 @@ export async function GET(
             )
         )
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, 10),
+        .slice(0, 10) : [],
     });
   } catch (error: unknown) {
     return NextResponse.json({ success: false, error: getErrorMessage(error) }, { status: 500 });

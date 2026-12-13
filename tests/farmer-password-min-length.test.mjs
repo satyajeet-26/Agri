@@ -49,7 +49,12 @@ const commonStubs = {
     updateScheduleProgressStatuses: () => false,
   },
   "@/lib/farmer-auth": { isFarmerRequest: () => false },
-  "@/lib/subscription-auth": { farmerSubscriptionAccessResponse: async () => null },
+  "@/lib/subscription-auth": {
+    farmerSubscriptionAccessResponse: async () => null,
+    isSubscriptionActive: () => false,
+    subscriptionStorageErrorResponse: () => Response.json({ success: false }, { status: 503 }),
+  },
+  "@/lib/subscription-store": { getFarmerSubscription: async () => null },
   "@/lib/schedule-date": { getDateInIndia: () => "2026-12-09" },
 };
 

@@ -10,12 +10,15 @@ export function FarmerSubscriptionGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { lang } = useLanguage();
   const isSubscriptionPage = pathname === "/farmer/subscription";
+  const isPlotPage =
+    pathname === "/farmer/plots" || pathname.startsWith("/farmer/plots/");
   const [state, setState] = useState<"checking" | "active" | "unavailable">("checking");
+  const [verifiedPath, setVerifiedPath] = useState("");
   const [daysRemaining, setDaysRemaining] = useState<number | null>(null);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (isSubscriptionPage) return;
+    if (!isPlotPage) return;
     let cancelled = false;
     fetch("/api/subscription/status", {
       cache: "no-store",
@@ -34,6 +37,7 @@ export function FarmerSubscriptionGate({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (result.active) {
           setDaysRemaining(Number(result.daysRemaining));
+          setVerifiedPath(pathname);
           setState("active");
         } else {
           router.replace("/farmer/subscription");
@@ -42,15 +46,16 @@ export function FarmerSubscriptionGate({ children }: { children: ReactNode }) {
       .catch((error: unknown) => {
         if (cancelled) return;
         console.error("Could not verify farmer subscription access.", error);
+        setVerifiedPath(pathname);
         setState("unavailable");
       });
     return () => {
       cancelled = true;
     };
-  }, [isSubscriptionPage, retry, router]);
+  }, [isPlotPage, pathname, retry, router]);
 
-  if (isSubscriptionPage) return children;
-  if (state === "active") {
+  if (!isPlotPage || isSubscriptionPage) return children;
+  if (state === "active" && verifiedPath === pathname) {
     const reminderMessage =
       daysRemaining !== null && daysRemaining <= 30
         ? lang === "mr"
@@ -71,13 +76,13 @@ export function FarmerSubscriptionGate({ children }: { children: ReactNode }) {
       </>
     );
   }
-  if (state === "unavailable") {
+  if (state === "unavailable" && verifiedPath === pathname) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center bg-slate-50 p-4">
         <section className="max-w-md rounded-2xl border border-amber-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-bold text-slate-900">Subscription status unavailable</h1>
+          <h1 className="text-lg font-bold text-slate-900">Plot access unavailable</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Farmer features stay locked until the subscription can be verified.
+            My Plots stay locked until the subscription can be verified.
           </p>
           <button
             type="button"
