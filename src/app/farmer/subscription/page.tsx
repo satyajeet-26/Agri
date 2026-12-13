@@ -263,11 +263,9 @@ export default function FarmerSubscriptionPage() {
       <main className="min-h-screen bg-slate-50 px-4 py-6 sm:py-10">
         <div className="mx-auto max-w-3xl space-y-5">
           <div className="flex items-center justify-between">
-            {subscriptionIsActive ? (
-              <Link href="/farmer" className="text-sm font-semibold text-emerald-800">
-                ← {bilingual(lang, "Back to farmer portal", "शेतकरी पोर्टलवर परत जा")}
-              </Link>
-            ) : <span />}
+            <Link href="/farmer" className="text-sm font-semibold text-emerald-800">
+              ← {bilingual(lang, "Back to farmer portal", "शेतकरी पोर्टलवर परत जा")}
+            </Link>
             <button type="button" onClick={() => void logout()} className="text-sm font-semibold text-slate-600 underline">
               {bilingual(lang, "Log out", "बाहेर पडा")}
             </button>

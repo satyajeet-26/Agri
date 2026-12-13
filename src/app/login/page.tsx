@@ -47,13 +47,7 @@ export default function LoginPage() {
             "agri_user",
             JSON.stringify({ role: result.role, ...result.user })
           );
-          router.replace(
-            result.role === "ADMIN"
-              ? "/admin"
-              : result.user.subscriptionRequired
-                ? "/farmer/subscription"
-                : "/farmer"
-          );
+          router.replace(result.role === "ADMIN" ? "/admin" : "/farmer");
         }
       } catch (sessionError: unknown) {
         if (cancelled) return;
@@ -123,8 +117,6 @@ export default function LoginPage() {
 
         if (json.role === "ADMIN") {
           router.push("/admin");
-        } else if (json.user?.subscriptionRequired) {
-          router.push("/farmer/subscription");
         } else {
           router.push("/farmer");
         }

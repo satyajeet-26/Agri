@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isFarmerRequest } from "@/lib/farmer-auth";
-import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 
 interface GeocodingResult {
   name?: string;
@@ -174,9 +173,6 @@ export async function GET(
         { status: 401 }
       );
     }
-    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
-    if (subscriptionResponse) return subscriptionResponse;
-
     const farmer = db.farmers.find((entry) => entry.id === id);
     if (!farmer) {
       return NextResponse.json(

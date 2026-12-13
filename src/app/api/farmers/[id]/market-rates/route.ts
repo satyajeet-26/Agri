@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isFarmerRequest } from "@/lib/farmer-auth";
-import { farmerSubscriptionAccessResponse } from "@/lib/subscription-auth";
 import { isValidRateDate } from "@/lib/market-rates";
 
 export async function GET(
@@ -17,8 +16,6 @@ export async function GET(
         { status: 401 }
       );
     }
-    const subscriptionResponse = await farmerSubscriptionAccessResponse(id);
-    if (subscriptionResponse) return subscriptionResponse;
     if (!db.farmers.some((farmer) => farmer.id === id && farmer.isActive)) {
       return NextResponse.json(
         { success: false, message: "Active farmer account not found." },
